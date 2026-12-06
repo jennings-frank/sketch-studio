@@ -1,3 +1,23 @@
+/*
+ * ============================================================================
+ * SHRIKE-FI SKETCH STUDIO (ESP32-S3 + FPGA)
+ * ============================================================================
+ * QUICK START FOR NEW USERS:
+ * 1. Connect your phone/tablet to Wi-Fi hotspot:
+ *      SSID: PYTHON-BOX   |   Password: 12345678
+ * 2. Open browser to: http://192.168.4.1
+ * 3. Write or pick a Sketch, set your pin numbers in Python, and tap "Run Sketch".
+ *
+ * IF YOU GET A PARTITION / IMAGE SIZE ERROR IN ARDUINODROID:
+ * - Keep ENABLE_BLE_STACK as 0 below (smaller firmware size, fits standard partitions).
+ * - Or in ArduinoDroid Settings, choose a "Huge APP" / larger app partition scheme.
+ * ============================================================================
+ */
+
+// Set to 1 ONLY if you select a large/Huge-APP partition scheme in ArduinoDroid.
+// Keeping it 0 ensures a compact build that boots cleanly on standard partitions.
+#define ENABLE_BLE_STACK 0
+
 #include <WiFi.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
@@ -13,11 +33,27 @@
 #include "driver/temperature_sensor.h"
 #endif
 
+#if ENABLE_BLE_STACK && defined(__has_include)
+#if __has_include(<BLEDevice.h>)
+#define HAS_ESP_BLE 1
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+#else
+#define HAS_ESP_BLE 0
+#endif
+#else
+#define HAS_ESP_BLE 0
+#endif
+
+// Wi-Fi SoftAP credentials (change if you want your own hotspot name/password)
 const char* AP_SSID = "PYTHON-BOX";
 const char* AP_PASS = "12345678";
 
-static const int OLED_SDA_PIN = 8;
-static const int OLED_SCL_PIN = 9;
+// Default OLED I2C pins & address (users can also pass addr, sda, scl in oled.init())
+static int oledSdaPin = 7;
+static int oledSclPin = 6;
 static const uint8_t OLED_DEFAULT_ADDR = 0x3C;
 
 AsyncWebServer server(80);
@@ -38,6 +74,8 @@ String scriptToRun = "";
 String wsBuffer = "";
 
 portMUX_TYPE outMux = portMUX_INITIALIZER_UNLOCKED;
+portMUX_TYPE fpgaMux = portMUX_INITIALIZER_UNLOCKED;
+portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
 String pendingOut = "";
 String pendingErr = "";
 String pendingVars = "";
@@ -46,6 +84,109 @@ static uint8_t oledBuf[1024];
 static uint8_t oledAddr = OLED_DEFAULT_ADDR;
 static bool oledReady = false;
 
+// --- Optional BLE UART Bridge ---
+#define NUS_SERVICE_UUID        "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
+#define NUS_CHARACTERISTIC_RX   "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"
+#define NUS_CHARACTERISTIC_TX   "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
+
+static bool bleInitialized = false;
+static volatile bool bleConnected = false;
+static String bleDeviceName = "ShrikeFi-PyBox";
+static String bleRxQueue = "";
+
+#if HAS_ESP_BLE
+static BLEServer* pBleServer = nullptr;
+static BLECharacteristic* pBleTxChar = nullptr;
+
+class PyBoxBleServerCallbacks : public BLEServerCallbacks {
+  void onConnect(BLEServer* pServer) override { bleConnected = true; }
+  void onDisconnect(BLEServer* pServer) override {
+    bleConnected = false;
+    if (pServer) pServer->startAdvertising();
+  }
+};
+
+class PyBoxBleRxCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* pChar) override {
+    String rxVal = String(pChar->getValue().c_str());
+    if (rxVal.length() > 0) {
+      portENTER_CRITICAL(&bleMux);
+      bleRxQueue += rxVal;
+      if (bleRxQueue.length() > 512) bleRxQueue = bleRxQueue.substring(bleRxQueue.length() - 512);
+      portEXIT_CRITICAL(&bleMux);
+    }
+  }
+};
+
+static void bleInitBridge(const String& name) {
+  bleDeviceName = name.length() ? name : String("ShrikeFi-PyBox");
+  if (!bleInitialized) {
+    BLEDevice::init(bleDeviceName.c_str());
+    pBleServer = BLEDevice::createServer();
+    pBleServer->setCallbacks(new PyBoxBleServerCallbacks());
+    BLEService* pService = pBleServer->createService(NUS_SERVICE_UUID);
+    pBleTxChar = pService->createCharacteristic(
+      NUS_CHARACTERISTIC_TX,
+      BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ
+    );
+    pBleTxChar->addDescriptor(new BLE2902());
+    BLECharacteristic* pRxChar = pService->createCharacteristic(
+      NUS_CHARACTERISTIC_RX,
+      BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
+    );
+    pRxChar->setCallbacks(new PyBoxBleRxCallbacks());
+    pService->start();
+    BLEAdvertising* pAdv = BLEDevice::getAdvertising();
+    pAdv->addServiceUUID(NUS_SERVICE_UUID);
+    pAdv->setScanResponse(true);
+    BLEDevice::startAdvertising();
+    bleInitialized = true;
+  } else {
+    BLEDevice::startAdvertising();
+  }
+}
+
+static bool bleSendMsg(const String& msg) {
+  if (!bleInitialized || !pBleTxChar) return false;
+  pBleTxChar->setValue(msg.c_str());
+  if (bleConnected) pBleTxChar->notify();
+  return true;
+}
+
+static String blePollMsg() {
+  String out = "";
+  portENTER_CRITICAL(&bleMux);
+  out = bleRxQueue;
+  bleRxQueue = "";
+  portEXIT_CRITICAL(&bleMux);
+  return out;
+}
+#else
+static void bleInitBridge(const String& name) {
+  bleDeviceName = name.length() ? name : String("ShrikeFi-PyBox");
+  bleInitialized = false;
+}
+static bool bleSendMsg(const String& msg) { (void)msg; return false; }
+static String blePollMsg() { return ""; }
+#endif
+
+// --- Hardware PWM (LEDC) Helper ---
+static void hwPwmWrite(int pin, int duty0to255, int freqHz) {
+  if (duty0to255 < 0) duty0to255 = 0;
+  if (duty0to255 > 255) duty0to255 = 255;
+  if (freqHz <= 0) freqHz = 1000;
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcDetach(pin);
+  ledcAttach(pin, (uint32_t)freqHz, 8);
+  ledcWrite(pin, (uint32_t)duty0to255);
+#else
+  const int ch = 0;
+  ledcSetup(ch, (double)freqHz, 8);
+  ledcAttachPin(pin, ch);
+  ledcWrite(ch, (uint32_t)duty0to255);
+#endif
+}
+
 static void oledCmd(uint8_t cmd) {
   Wire.beginTransmission(oledAddr);
   Wire.write(0x00);
@@ -53,34 +194,23 @@ static void oledCmd(uint8_t cmd) {
   Wire.endTransmission();
 }
 
-static void oledInitBus(uint8_t addr) {
+// Re-initializes I2C on explicit SDA/SCL pins (default arguments live in declaration only)
+static void oledInitBus(uint8_t addr, int sdaPin, int sclPin) {
   oledAddr = addr;
-  Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN);
+  if (sdaPin >= 0) oledSdaPin = sdaPin;
+  if (sclPin >= 0) oledSclPin = sclPin;
+  Wire.end();
+  Wire.begin(oledSdaPin, oledSclPin);
   Wire.beginTransmission(oledAddr);
   if (Wire.endTransmission() != 0) {
     oledReady = false;
     return;
   }
   const uint8_t initSeq[] = {
-    0xAE,
-    0x20, 0x00,
-    0xB0,
-    0xC8,
-    0x00,
-    0x10,
-    0x40,
-    0x81, 0x7F,
-    0xA1,
-    0xA6,
-    0xA8, 0x3F,
-    0xA4,
-    0xD3, 0x00,
-    0xD5, 0x80,
-    0xD9, 0xF1,
-    0xDA, 0x12,
-    0xDB, 0x40,
-    0x8D, 0x14,
-    0xAF
+    0xAE, 0x20, 0x00, 0xB0, 0xC8, 0x00, 0x10, 0x40,
+    0x81, 0x7F, 0xA1, 0xA6, 0xA8, 0x3F, 0xA4, 0xD3,
+    0x00, 0xD5, 0x80, 0xD9, 0xF1, 0xDA, 0x12, 0xDB,
+    0x40, 0x8D, 0x14, 0xAF
   };
   for (size_t i = 0; i < sizeof(initSeq); i++) {
     oledCmd(initSeq[i]);
@@ -91,6 +221,26 @@ static void oledInitBus(uint8_t addr) {
 
 static void oledClearBuf() {
   memset(oledBuf, 0, sizeof(oledBuf));
+}
+
+static void oledSetPixel(int x, int y, bool on) {
+  if (x < 0 || x >= 128 || y < 0 || y >= 64) return;
+  uint8_t& b = oledBuf[(y / 8) * 128 + x];
+  uint8_t mask = (uint8_t)(1 << (y % 8));
+  if (on) b |= mask;
+  else b &= (uint8_t)(~mask);
+}
+
+static void oledDrawRect(int x, int y, int w, int h, bool on) {
+  if (w <= 0 || h <= 0) return;
+  for (int i = 0; i < w; i++) {
+    oledSetPixel(x + i, y, on);
+    oledSetPixel(x + i, y + h - 1, on);
+  }
+  for (int j = 0; j < h; j++) {
+    oledSetPixel(x, y + j, on);
+    oledSetPixel(x + w - 1, y + j, on);
+  }
 }
 
 static uint8_t glyphByte(char ch, uint8_t col) {
@@ -154,11 +304,7 @@ static void oledDrawText(const String& txt, int x, int y) {
       uint8_t bits = glyphByte(c, col);
       for (uint8_t row = 0; row < 7; row++) {
         if ((bits >> row) & 0x01) {
-          int px = curX + col;
-          int py = y + row;
-          if (px >= 0 && px < 128 && py >= 0 && py < 64) {
-            oledBuf[(py / 8) * 128 + px] |= (1 << (py % 8));
-          }
+          oledSetPixel(curX + col, y + row, true);
         }
       }
     }
@@ -168,7 +314,7 @@ static void oledDrawText(const String& txt, int x, int y) {
 }
 
 static bool oledFlushDisplay() {
-  if (!oledReady) oledInitBus(oledAddr);
+  if (!oledReady) oledInitBus(oledAddr, oledSdaPin, oledSclPin);
   if (!oledReady) return false;
   oledCmd(0x21); oledCmd(0); oledCmd(127);
   oledCmd(0x22); oledCmd(0); oledCmd(7);
@@ -222,8 +368,10 @@ void pySetVarsSnapshot(const String& snap) {
 }
 
 uint8_t fpgaXferReg(uint8_t addr, uint8_t val, bool isWrite) {
+  portENTER_CRITICAL(&fpgaMux);
   uint16_t frame = ((isWrite ? 1 : 0) << 15) | ((addr & 0x7F) << 8) | val;
   uint16_t resp = SPI.transfer16(frame);
+  portEXIT_CRITICAL(&fpgaMux);
   return (uint8_t)(resp & 0xFF);
 }
 
@@ -236,6 +384,13 @@ void sendFpgaSnapshot() {
     csv += b;
   }
   ws.textAll("FPGA:" + csv);
+}
+
+void sendNetStatus() {
+  String ipStr = WiFi.softAPIP().toString();
+  int staCount = WiFi.softAPgetStationNum();
+  String bleState = bleInitialized ? (bleConnected ? "BLE:CONN" : "BLE:ADV") : "BLE:OFF";
+  ws.textAll("NET:" + ipStr + "|CLI:" + String(staCount) + "|" + bleState);
 }
 
 void flushIoToWs() {
@@ -300,7 +455,7 @@ private:
 
   String lines[180];
   int lineCount;
-  PyVar vars[44];
+  PyVar vars[48];
   int varCount;
   PyFunc funcs[12];
   int funcCount;
@@ -351,6 +506,17 @@ private:
     return v.sVal.toInt();
   }
 
+  String toBinStr(long val) const {
+    uint32_t u = (uint32_t)val;
+    if (u == 0) return "0b0";
+    String b = "";
+    while (u > 0) {
+      b = String((u & 1) ? '1' : '0') + b;
+      u >>= 1;
+    }
+    return "0b" + b;
+  }
+
   String repr(const PyVal& v) const {
     if (v.type == PY_NONE) return "None";
     if (v.type == PY_BOOL) return v.iVal ? "True" : "False";
@@ -387,6 +553,8 @@ private:
     if (t.length() >= 2 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith("\"") && t.endsWith("\"")))) {
       return PyVal::makeStr(t.substring(1, t.length() - 1));
     }
+    if (t.startsWith("0x") || t.startsWith("0X")) return PyVal::makeInt(strtol(t.c_str(), nullptr, 16));
+    if (t.startsWith("0b") || t.startsWith("0B")) return PyVal::makeInt(strtol(t.c_str() + 2, nullptr, 2));
     if (t.indexOf('.') >= 0) return PyVal::makeFloat(t.toDouble());
     return PyVal::makeInt(t.toInt());
   }
@@ -421,7 +589,7 @@ private:
     for (int i = varCount - 1; i >= 0; i--) {
       if (vars[i].name == name && vars[i].depth >= depth) { vars[i].val = v; return; }
     }
-    if (varCount < 44) vars[varCount++] = {name, v, depth};
+    if (varCount < 48) vars[varCount++] = {name, v, depth};
   }
 
   void popDepth(int depth) {
@@ -449,6 +617,30 @@ private:
     return cnt;
   }
 
+  String expandBraces(const String& raw, int ln) {
+    String res = "";
+    int i = 0;
+    while (i < (int)raw.length() && !hasError) {
+      if (raw[i] == '{') {
+        int depth = 1, j = i + 1;
+        while (j < (int)raw.length() && depth > 0) {
+          if (raw[j] == '{') depth++;
+          else if (raw[j] == '}') depth--;
+          j++;
+        }
+        if (depth == 0) {
+          String inner = raw.substring(i + 1, j - 1);
+          inner.trim();
+          res += repr(evalExpr(inner, ln));
+          i = j;
+          continue;
+        }
+      }
+      res += raw[i++];
+    }
+    return res;
+  }
+
   PyVal callBuiltinOrFunc(const String& fn, const String& argStr, int ln) {
     if (callDepth > 32) { fail("RecursionError: max recursion depth exceeded", ln); return PyVal::makeInt(0); }
     String args[6];
@@ -469,7 +661,29 @@ private:
       PyVal v0 = evalExpr(args[0], ln);
       return (v0.type == PY_FLOAT) ? PyVal::makeFloat(fabs(v0.fVal)) : PyVal::makeInt(labs(asInt(v0)));
     }
-    if (fn == "hex" && argc >= 1) return PyVal::makeStr("0x" + String(asInt(evalExpr(args[0], ln)), HEX));
+    if (fn == "round" && argc >= 1) {
+      double d = asNum(evalExpr(args[0], ln));
+      int nd = (argc >= 2) ? (int)asInt(evalExpr(args[1], ln)) : 0;
+      if (nd <= 0) return PyVal::makeInt(lround(d));
+      double p = pow(10.0, nd);
+      return PyVal::makeFloat(round(d * p) / p);
+    }
+    if (fn == "sum" && argc >= 1) {
+      PyVal v0 = evalExpr(args[0], ln);
+      double acc = 0.0;
+      bool isF = false;
+      if (isSeqType(v0.type) && v0.refIdx >= 0) {
+        const PySeqObj& lo = seqPool[v0.refIdx];
+        for (int i = 0; i < lo.count; i++) {
+          PyVal item = fromSerialized(lo.items[i]);
+          if (item.type == PY_FLOAT) isF = true;
+          acc += asNum(item);
+        }
+      }
+      return isF ? PyVal::makeFloat(acc) : PyVal::makeInt((long)acc);
+    }
+    if (fn == "hex" && argc >= 1) return PyVal::makeStr("0x" + String((uint32_t)asInt(evalExpr(args[0], ln)), HEX));
+    if (fn == "bin" && argc >= 1) return PyVal::makeStr(toBinStr(asInt(evalExpr(args[0], ln))));
     if (fn == "min" && argc >= 2) { PyVal v0 = evalExpr(args[0], ln), v1 = evalExpr(args[1], ln); return (asNum(v0) < asNum(v1)) ? v0 : v1; }
     if (fn == "max" && argc >= 2) { PyVal v0 = evalExpr(args[0], ln), v1 = evalExpr(args[1], ln); return (asNum(v0) > asNum(v1)) ? v0 : v1; }
     if (fn == "input") {
@@ -485,11 +699,13 @@ private:
 
     if (fn == "oled.init") {
       uint8_t addr = (argc >= 1) ? (uint8_t)asInt(evalExpr(args[0], ln)) : OLED_DEFAULT_ADDR;
-      oledInitBus(addr);
+      int sda = (argc >= 2) ? (int)asInt(evalExpr(args[1], ln)) : oledSdaPin;
+      int scl = (argc >= 3) ? (int)asInt(evalExpr(args[2], ln)) : oledSclPin;
+      oledInitBus(addr, sda, scl);
       return PyVal::makeBool(oledReady);
     }
     if (fn == "oled.clear") {
-      if (!oledReady) oledInitBus(oledAddr);
+      if (!oledReady) oledInitBus(oledAddr, oledSdaPin, oledSclPin);
       oledClearBuf();
       return PyVal::makeInt(0);
     }
@@ -497,12 +713,45 @@ private:
       String txt = repr(evalExpr(args[0], ln));
       int x = (argc >= 2) ? (int)asInt(evalExpr(args[1], ln)) : 0;
       int y = (argc >= 3) ? (int)asInt(evalExpr(args[2], ln)) : 0;
-      if (!oledReady) oledInitBus(oledAddr);
+      if (!oledReady) oledInitBus(oledAddr, oledSdaPin, oledSclPin);
       oledDrawText(txt, x, y);
+      return PyVal::makeInt(0);
+    }
+    if (fn == "oled.pixel" && argc >= 2) {
+      int x = (int)asInt(evalExpr(args[0], ln));
+      int y = (int)asInt(evalExpr(args[1], ln));
+      bool on = (argc >= 3) ? truthy(evalExpr(args[2], ln)) : true;
+      if (!oledReady) oledInitBus(oledAddr, oledSdaPin, oledSclPin);
+      oledSetPixel(x, y, on);
+      return PyVal::makeInt(0);
+    }
+    if (fn == "oled.rect" && argc >= 4) {
+      int x = (int)asInt(evalExpr(args[0], ln));
+      int y = (int)asInt(evalExpr(args[1], ln));
+      int w = (int)asInt(evalExpr(args[2], ln));
+      int h = (int)asInt(evalExpr(args[3], ln));
+      bool on = (argc >= 5) ? truthy(evalExpr(args[4], ln)) : true;
+      if (!oledReady) oledInitBus(oledAddr, oledSdaPin, oledSclPin);
+      oledDrawRect(x, y, w, h, on);
       return PyVal::makeInt(0);
     }
     if (fn == "oled.show") {
       return PyVal::makeBool(oledFlushDisplay());
+    }
+
+    if (fn == "i2c.scan") {
+      int sda = (argc >= 1) ? (int)asInt(evalExpr(args[0], ln)) : oledSdaPin;
+      int scl = (argc >= 2) ? (int)asInt(evalExpr(args[1], ln)) : oledSclPin;
+      Wire.end();
+      Wire.begin(sda, scl);
+      int lIdx = allocSeq(); if (lIdx < 0) return PyVal::makeInt(0);
+      for (uint8_t addr = 1; addr < 127 && seqPool[lIdx].count < 16; addr++) {
+        Wire.beginTransmission(addr);
+        if (Wire.endTransmission() == 0) {
+          seqPool[lIdx].items[seqPool[lIdx].count++] = String((int)addr);
+        }
+      }
+      return PyVal::makeSeqRef(PY_LIST, lIdx);
     }
 
     if (fn == "sensor.temp_c") {
@@ -510,8 +759,20 @@ private:
     }
     if (fn == "sensor.read_pin" && argc >= 1) {
       int pin = (int)asInt(evalExpr(args[0], ln));
-      pinMode(pin, INPUT);
+      bool usePullup = (argc >= 2) ? truthy(evalExpr(args[1], ln)) : false;
+      pinMode(pin, usePullup ? INPUT_PULLUP : INPUT);
       return PyVal::makeInt(digitalRead(pin));
+    }
+    if (fn == "adc.read" && argc >= 1) {
+      int pin = (int)asInt(evalExpr(args[0], ln));
+      return PyVal::makeInt(analogRead(pin));
+    }
+    if (fn == "pwm.write" && argc >= 2) {
+      int pin = (int)asInt(evalExpr(args[0], ln));
+      int duty = (int)asInt(evalExpr(args[1], ln));
+      int freq = (argc >= 3) ? (int)asInt(evalExpr(args[2], ln)) : 1000;
+      hwPwmWrite(pin, duty, freq);
+      return PyVal::makeInt(duty);
     }
 
     if (fn == "fpga.poke" && argc >= 2) {
@@ -525,15 +786,77 @@ private:
       fpgaRegs[r] = fpgaXferReg(r, 0, false);
       return PyVal::makeInt(fpgaRegs[r]);
     }
+    if (fn == "fpga.set_bits" && argc >= 2) {
+      uint8_t r = asInt(evalExpr(args[0], ln)) & 0x0F;
+      uint8_t mask = asInt(evalExpr(args[1], ln)) & 0xFF;
+      uint8_t cur = fpgaXferReg(r, 0, false);
+      uint8_t nextV = cur | mask;
+      fpgaRegs[r] = nextV; fpgaXferReg(r, nextV, true);
+      return PyVal::makeInt(nextV);
+    }
+    if (fn == "fpga.clear_bits" && argc >= 2) {
+      uint8_t r = asInt(evalExpr(args[0], ln)) & 0x0F;
+      uint8_t mask = asInt(evalExpr(args[1], ln)) & 0xFF;
+      uint8_t cur = fpgaXferReg(r, 0, false);
+      uint8_t nextV = cur & (uint8_t)(~mask);
+      fpgaRegs[r] = nextV; fpgaXferReg(r, nextV, true);
+      return PyVal::makeInt(nextV);
+    }
+    if (fn == "fpga.write_regs" && argc >= 1) {
+      uint8_t startR = (argc >= 2) ? (asInt(evalExpr(args[1], ln)) & 0x0F) : 0;
+      PyVal seq = evalExpr(args[0], ln);
+      int written = 0;
+      if (isSeqType(seq.type) && seq.refIdx >= 0) {
+        const PySeqObj& lo = seqPool[seq.refIdx];
+        for (int i = 0; i < lo.count && (startR + i) < 16; i++) {
+          uint8_t v = (uint8_t)asInt(fromSerialized(lo.items[i])) & 0xFF;
+          fpgaRegs[startR + i] = v;
+          fpgaXferReg(startR + i, v, true);
+          written++;
+        }
+      }
+      return PyVal::makeInt(written);
+    }
     if (fn == "fpga.sweep") {
       for (int i = 0; i < 8; i++) { uint8_t v = (i + 1) * 17; fpgaRegs[i] = v; fpgaXferReg(i, v, true); }
       return PyVal::makeInt(8);
     }
-    if (fn == "gpio.read" && argc >= 1) { int pin = asInt(evalExpr(args[0], ln)); pinMode(pin, INPUT); return PyVal::makeInt(digitalRead(pin)); }
+
+    if (fn == "gpio.read" && argc >= 1) {
+      int pin = (int)asInt(evalExpr(args[0], ln));
+      bool usePullup = (argc >= 2) ? truthy(evalExpr(args[1], ln)) : false;
+      pinMode(pin, usePullup ? INPUT_PULLUP : INPUT);
+      return PyVal::makeInt(digitalRead(pin));
+    }
     if (fn == "gpio.write" && argc >= 2) {
-      int pin = asInt(evalExpr(args[0], ln)); bool hi = truthy(evalExpr(args[1], ln));
+      int pin = (int)asInt(evalExpr(args[0], ln)); bool hi = truthy(evalExpr(args[1], ln));
       pinMode(pin, OUTPUT); digitalWrite(pin, hi ? HIGH : LOW); return PyVal::makeInt(hi ? 1 : 0);
     }
+
+    if (fn == "wifi.ip") return PyVal::makeStr(WiFi.softAPIP().toString());
+    if (fn == "wifi.clients") return PyVal::makeInt(WiFi.softAPgetStationNum());
+    if (fn == "wifi.scan") {
+      int n = WiFi.scanNetworks();
+      int lIdx = allocSeq(); if (lIdx < 0) return PyVal::makeInt(0);
+      for (int i = 0; i < n && seqPool[lIdx].count < 16; i++) {
+        seqPool[lIdx].items[seqPool[lIdx].count++] = serialized(PyVal::makeStr(WiFi.SSID(i)));
+      }
+      WiFi.scanDelete();
+      return PyVal::makeSeqRef(PY_LIST, lIdx);
+    }
+    if (fn == "ble.init") {
+      String devName = (argc >= 1) ? repr(evalExpr(args[0], ln)) : bleDeviceName;
+      bleInitBridge(devName);
+      return PyVal::makeBool(bleInitialized);
+    }
+    if (fn == "ble.connected") return PyVal::makeBool(bleConnected);
+    if (fn == "ble.send" && argc >= 1) {
+      return PyVal::makeBool(bleSendMsg(repr(evalExpr(args[0], ln))));
+    }
+    if (fn == "ble.poll") {
+      return PyVal::makeStr(blePollMsg());
+    }
+
     if (fn == "time.sleep" && argc >= 1) {
       unsigned long ms = (unsigned long)(asNum(evalExpr(args[0], ln)) * 1000.0), t0 = millis();
       while (millis() - t0 < ms && !stopRequested) { delay(10); yield(); }
@@ -585,10 +908,18 @@ private:
     if (s == "None") return PyVal::makeInt(0);
 
     if (s.startsWith("not ")) return PyVal::makeBool(!truthy(evalExpr(s.substring(4), ln)));
+    if (s.startsWith("~"))    return PyVal::makeInt(~asInt(evalExpr(s.substring(1), ln)));
+
+    bool isFStr = false;
+    if ((s.startsWith("f\"") && s.endsWith("\"")) || (s.startsWith("f'") && s.endsWith("'"))) {
+      isFStr = true;
+      s = s.substring(1);
+    }
 
     if (s.length() >= 2 && ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'")))) {
       String body = s.substring(1, s.length() - 1);
       body.replace("\\n", "\n"); body.replace("\\t", "\t");
+      if (isFStr) body = expandBraces(body, ln);
       return PyVal::makeStr(body);
     }
 
@@ -641,11 +972,49 @@ private:
           if (meth == "upper") { String u = pv->sVal; u.toUpperCase(); return PyVal::makeStr(u); }
           if (meth == "lower") { String l = pv->sVal; l.toLowerCase(); return PyVal::makeStr(l); }
           if (meth == "strip") { String t = pv->sVal; t.trim(); return PyVal::makeStr(t); }
+          if (meth == "startswith") return PyVal::makeBool(pv->sVal.startsWith(repr(evalExpr(argStr, ln))));
+          if (meth == "endswith")   return PyVal::makeBool(pv->sVal.endsWith(repr(evalExpr(argStr, ln))));
+          if (meth == "replace") {
+            String mArgs[2];
+            if (splitTopLevel(argStr, ',', mArgs, 2) >= 2) {
+              String copyS = pv->sVal;
+              copyS.replace(repr(evalExpr(mArgs[0], ln)), repr(evalExpr(mArgs[1], ln)));
+              return PyVal::makeStr(copyS);
+            }
+          }
+          if (meth == "split") {
+            int lIdx = allocSeq(); if (lIdx < 0) return PyVal::makeInt(0);
+            String delim = argStr.length() ? repr(evalExpr(argStr, ln)) : String(" ");
+            String src = pv->sVal;
+            int pos = 0;
+            while (seqPool[lIdx].count < 16) {
+              int idx = src.indexOf(delim, pos);
+              if (idx < 0) {
+                seqPool[lIdx].items[seqPool[lIdx].count++] = serialized(PyVal::makeStr(src.substring(pos)));
+                break;
+              }
+              seqPool[lIdx].items[seqPool[lIdx].count++] = serialized(PyVal::makeStr(src.substring(pos, idx)));
+              pos = idx + delim.length();
+            }
+            return PyVal::makeSeqRef(PY_LIST, lIdx);
+          }
         }
         if (pv->type == PY_LIST && pv->refIdx >= 0) {
           PySeqObj& lo = seqPool[pv->refIdx];
           if (meth == "append" && lo.count < 16) { lo.items[lo.count++] = serialized(evalExpr(argStr, ln)); return PyVal::makeInt(0); }
           if (meth == "pop" && lo.count > 0) return fromSerialized(lo.items[--lo.count]);
+          if (meth == "clear") { lo.count = 0; return PyVal::makeInt(0); }
+          if (meth == "insert" && lo.count < 16) {
+            String mArgs[2];
+            if (splitTopLevel(argStr, ',', mArgs, 2) >= 2) {
+              int idx = (int)asInt(evalExpr(mArgs[0], ln));
+              if (idx < 0) idx = 0; if (idx > lo.count) idx = lo.count;
+              for (int k = lo.count; k > idx; k--) lo.items[k] = lo.items[k - 1];
+              lo.items[idx] = serialized(evalExpr(mArgs[1], ln));
+              lo.count++;
+            }
+            return PyVal::makeInt(0);
+          }
         }
       }
     }
@@ -675,6 +1044,8 @@ private:
     }
 
     if (s.startsWith("(") && s.endsWith(")")) return evalExpr(s.substring(1, s.length() - 1), ln);
+    if (s.startsWith("0x") || s.startsWith("0X")) return PyVal::makeInt(strtol(s.c_str(), nullptr, 16));
+    if (s.startsWith("0b") || s.startsWith("0B")) return PyVal::makeInt(strtol(s.c_str() + 2, nullptr, 2));
     if (isdigit(s[0]) || (s[0] == '-' && s.length() > 1 && isdigit(s[1]))) {
       if (s.indexOf('.') >= 0) return PyVal::makeFloat(s.toDouble());
       return PyVal::makeInt(s.toInt());
@@ -699,7 +1070,7 @@ private:
       for (int k = 0; k < opCount; k++) {
         int olen = strlen(ops[k]);
         if (i + olen <= (int)s.length() && s.substring(i, i + olen) == ops[k]) {
-          if (strcmp(ops[k], "=") == 0 && ((i > 0 && (s[i - 1] == '=' || s[i - 1] == '!' || s[i - 1] == '<' || s[i - 1] == '>' || s[i - 1] == '+' || s[i - 1] == '-' || s[i - 1] == '*' || s[i - 1] == '/')) || (i + 1 < (int)s.length() && s[i + 1] == '='))) continue;
+          if (strcmp(ops[k], "=") == 0 && ((i > 0 && (s[i - 1] == '=' || s[i - 1] == '!' || s[i - 1] == '<' || s[i - 1] == '>' || s[i - 1] == '+' || s[i - 1] == '-' || s[i - 1] == '*' || s[i - 1] == '/' || s[i - 1] == '&' || s[i - 1] == '|' || s[i - 1] == '^')) || (i + 1 < (int)s.length() && s[i + 1] == '='))) continue;
           if (strcmp(ops[k], "-") == 0 && i == 0) continue;
           return i;
         }
@@ -722,13 +1093,27 @@ private:
       if (op == " and ") return PyVal::makeBool(truthy(L) && truthy(evalExpr(s.substring(idx + 5), ln)));
     }
 
-    const char* cmpOps[] = {"==", "!=", "<=", ">=", "<", ">"};
-    idx = findTopBinaryOp(s, cmpOps, 6);
+    const char* cmpOps[] = {"==", "!=", "<=", ">=", "<", ">", " in "};
+    idx = findTopBinaryOp(s, cmpOps, 7);
     if (idx > 0) {
-      String op = (s.startsWith("==", idx) || s.startsWith("!=", idx) || s.startsWith("<=", idx) || s.startsWith(">=", idx)) ? s.substring(idx, idx + 2) : s.substring(idx, idx + 1);
+      String op;
+      if (s.startsWith(" in ", idx)) op = " in ";
+      else if (s.startsWith("==", idx) || s.startsWith("!=", idx) || s.startsWith("<=", idx) || s.startsWith(">=", idx)) op = s.substring(idx, idx + 2);
+      else op = s.substring(idx, idx + 1);
       PyVal L = evalExpr(s.substring(0, idx), ln), R = evalExpr(s.substring(idx + op.length()), ln);
       bool res = false;
-      if (L.type == PY_STR || R.type == PY_STR) {
+      if (op == " in ") {
+        if (R.type == PY_STR) res = (R.sVal.indexOf(repr(L)) >= 0);
+        else if (isSeqType(R.type) && R.refIdx >= 0) {
+          String needle = serialized(L);
+          const PySeqObj& lo = seqPool[R.refIdx];
+          for (int k = 0; k < lo.count; k++) if (lo.items[k] == needle) { res = true; break; }
+        } else if (R.type == PY_DICT && R.refIdx >= 0) {
+          String needle = repr(L);
+          const PyDictObj& d = dictPool[R.refIdx];
+          for (int k = 0; k < d.count; k++) if (d.keys[k] == needle) { res = true; break; }
+        }
+      } else if (L.type == PY_STR || R.type == PY_STR) {
         if (op == "==") res = (repr(L) == repr(R)); else if (op == "!=") res = (repr(L) != repr(R));
       } else {
         double lv = asNum(L), rv = asNum(R);
@@ -737,6 +1122,32 @@ private:
         else if (op == "<") res = (lv < rv); else if (op == ">") res = (lv > rv);
       }
       return PyVal::makeBool(res);
+    }
+
+    const char* bitOrOps[] = {"|", "^"};
+    idx = findTopBinaryOp(s, bitOrOps, 2);
+    if (idx > 0) {
+      char op = s[idx];
+      long lv = asInt(evalExpr(s.substring(0, idx), ln));
+      long rv = asInt(evalExpr(s.substring(idx + 1), ln));
+      return PyVal::makeInt(op == '|' ? (lv | rv) : (lv ^ rv));
+    }
+
+    const char* bitAndOps[] = {"&"};
+    idx = findTopBinaryOp(s, bitAndOps, 1);
+    if (idx > 0) {
+      long lv = asInt(evalExpr(s.substring(0, idx), ln));
+      long rv = asInt(evalExpr(s.substring(idx + 1), ln));
+      return PyVal::makeInt(lv & rv);
+    }
+
+    const char* shiftOps[] = {"<<", ">>"};
+    idx = findTopBinaryOp(s, shiftOps, 2);
+    if (idx > 0) {
+      String op = s.substring(idx, idx + 2);
+      long lv = asInt(evalExpr(s.substring(0, idx), ln));
+      long rv = asInt(evalExpr(s.substring(idx + 2), ln));
+      return PyVal::makeInt(op == "<<" ? (lv << rv) : (lv >> rv));
     }
 
     const char* addOps[] = {"+", "-"};
@@ -750,16 +1161,25 @@ private:
       return PyVal::makeInt(op == '+' ? (asInt(L) + asInt(R)) : (asInt(L) - asInt(R)));
     }
 
-    const char* mulOps[] = {"*", "/", "%"};
-    idx = findTopBinaryOp(s, mulOps, 3);
+    const char* mulOps[] = {"**", "//", "*", "/", "%"};
+    idx = findTopBinaryOp(s, mulOps, 5);
     if (idx > 0) {
-      char op = s[idx];
-      PyVal L = evalExpr(s.substring(0, idx), ln), R = evalExpr(s.substring(idx + 1), ln);
-      if (op == '*' && L.type == PY_STR && R.type == PY_INT) {
+      String op = (s.startsWith("**", idx) || s.startsWith("//", idx)) ? s.substring(idx, idx + 2) : s.substring(idx, idx + 1);
+      PyVal L = evalExpr(s.substring(0, idx), ln), R = evalExpr(s.substring(idx + op.length()), ln);
+      if (op == "*" && L.type == PY_STR && R.type == PY_INT) {
         String out = ""; for (long k = 0; k < R.iVal && out.length() < 512; k++) out += L.sVal; return PyVal::makeStr(out);
       }
-      if (op == '%') { long d = asInt(R); return PyVal::makeInt(d != 0 ? (asInt(L) % d) : 0); }
-      if (op == '/') { double d = asNum(R); if (d == 0.0) { fail("ZeroDivisionError: division by zero", ln); return PyVal::makeInt(0); } return PyVal::makeFloat(asNum(L) / d); }
+      if (op == "**") {
+        if (L.type == PY_FLOAT || R.type == PY_FLOAT) return PyVal::makeFloat(pow(asNum(L), asNum(R)));
+        return PyVal::makeInt((long)pow((double)asInt(L), (double)asInt(R)));
+      }
+      if (op == "//") {
+        long d = asInt(R);
+        if (d == 0) { fail("ZeroDivisionError: floor division by zero", ln); return PyVal::makeInt(0); }
+        return PyVal::makeInt(asInt(L) / d);
+      }
+      if (op == "%") { long d = asInt(R); return PyVal::makeInt(d != 0 ? (asInt(L) % d) : 0); }
+      if (op == "/") { double d = asNum(R); if (d == 0.0) { fail("ZeroDivisionError: division by zero", ln); return PyVal::makeInt(0); } return PyVal::makeFloat(asNum(L) / d); }
       if (L.type == PY_FLOAT || R.type == PY_FLOAT) return PyVal::makeFloat(asNum(L) * asNum(R));
       return PyVal::makeInt(asInt(L) * asInt(R));
     }
@@ -863,28 +1283,39 @@ private:
                 if (loopBreak) { loopBreak = false; break; }
                 loopContinue = false; delay(1); yield();
               }
+            } else if (col.type == PY_DICT && col.refIdx >= 0) {
+              PyDictObj& d = dictPool[col.refIdx];
+              for (int k = 0; k < d.count && !hasError && !returning && !stopRequested; k++) {
+                setVar(loopVar, PyVal::makeStr(d.keys[k]), depth); loopContinue = false; execRange(i + 1, bEnd, depth + 1);
+                if (loopBreak) { loopBreak = false; break; }
+                loopContinue = false; delay(1); yield();
+              }
             }
           }
           i = bEnd; continue;
         }
       }
 
-      const char* compOps[] = {" += ", " -= ", " *= ", " /= "};
-      int cIdx = findTopBinaryOp(trim, compOps, 4);
+      const char* compOps[] = {" += ", " -= ", " *= ", " /= ", " &= ", " |= ", " ^= "};
+      int cIdx = findTopBinaryOp(trim, compOps, 7);
       if (cIdx > 0) {
-        String op = trim.substring(cIdx + 1, cIdx + 2);
+        char op = trim[cIdx + 1];
         String lhs = trim.substring(0, cIdx); lhs.trim();
         PyVal rhs = evalExpr(trim.substring(cIdx + 4), i + 1);
         PyVal* pv = findVar(lhs);
         if (!pv) { fail("NameError: '" + lhs + "' is not defined", i + 1); i++; continue; }
-        if (op == "+" && pv->type == PY_STR) pv->sVal += repr(rhs);
-        else if (pv->type == PY_FLOAT || rhs.type == PY_FLOAT) {
+        if (op == '+' && pv->type == PY_STR) pv->sVal += repr(rhs);
+        else if (op == '&' || op == '|' || op == '^') {
+          long cur = asInt(*pv), rv = asInt(rhs);
+          if (op == '&') cur &= rv; else if (op == '|') cur |= rv; else cur ^= rv;
+          *pv = PyVal::makeInt(cur);
+        } else if (pv->type == PY_FLOAT || rhs.type == PY_FLOAT) {
           double cur = asNum(*pv), rv = asNum(rhs);
-          if (op == "+") cur += rv; else if (op == "-") cur -= rv; else if (op == "*") cur *= rv; else if (op == "/" && rv != 0.0) cur /= rv;
+          if (op == '+') cur += rv; else if (op == '-') cur -= rv; else if (op == '*') cur *= rv; else if (op == '/' && rv != 0.0) cur /= rv;
           *pv = PyVal::makeFloat(cur);
         } else {
           long cur = asInt(*pv), rv = asInt(rhs);
-          if (op == "+") cur += rv; else if (op == "-") cur -= rv; else if (op == "*") cur *= rv; else if (op == "/" && rv != 0) cur /= rv;
+          if (op == '+') cur += rv; else if (op == '-') cur -= rv; else if (op == '*') cur *= rv; else if (op == '/' && rv != 0) cur /= rv;
           *pv = PyVal::makeInt(cur);
         }
         i++; continue;
@@ -971,7 +1402,17 @@ void onWsEvent(AsyncWebSocket* s, AsyncWebSocketClient* c, AwsEventType t, void*
   else if (msg.startsWith("STDIN::")) { stdinLine = msg.substring(7); waitingInput = false; }
   else if (msg.startsWith("RUN::")) { if (!isRunning) { scriptToRun = msg.substring(5); runRequested = true; } }
   else if (msg.startsWith("FPGA::")) { sendFpgaSnapshot(); }
-  else if (msg.startsWith("SAVE::")) {
+  else if (msg.startsWith("NET::")) { sendNetStatus(); }
+  else if (msg.startsWith("POKE::")) {
+    int sep = msg.indexOf("::", 6);
+    if (sep > 6) {
+      uint8_t r = (uint8_t)strtol(msg.substring(6, sep).c_str(), nullptr, 0) & 0x0F;
+      uint8_t v = (uint8_t)strtol(msg.substring(sep + 2).c_str(), nullptr, 0) & 0xFF;
+      fpgaRegs[r] = v;
+      fpgaXferReg(r, v, true);
+      sendFpgaSnapshot();
+    }
+  } else if (msg.startsWith("SAVE::")) {
     int sep = msg.indexOf("::", 6);
     if (sep > 6) {
       String fn = "/" + msg.substring(6, sep);
@@ -1000,7 +1441,14 @@ void onWsEvent(AsyncWebSocket* s, AsyncWebSocketClient* c, AwsEventType t, void*
 
 void setup() {
   Serial.begin(115200);
-  oledInitBus(OLED_DEFAULT_ADDR);
+  delay(200);
+
+  // Start Wi-Fi hotspot first so PYTHON-BOX comes up reliably
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(AP_SSID, AP_PASS);
+
+  // Initialize OLED bus (does not block if no OLED is connected)
+  oledInitBus(OLED_DEFAULT_ADDR, oledSdaPin, oledSclPin);
 
   if (LittleFS.begin(true)) {
     File f = LittleFS.open("/bitstream.bin", "w");
@@ -1012,7 +1460,6 @@ void setup() {
   fpga.flash("/bitstream.bin", shrike_picorv32_bin_len);
   delay(100);
 
-  WiFi.softAP(AP_SSID, AP_PASS);
   ws.onEvent(onWsEvent);
   server.addHandler(&ws);
   server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(204); });
