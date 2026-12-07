@@ -7,7 +7,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>SHRIKE-FI SKETCH STUDIO // Python IDE</title>
+  <title>SHRIKE-FI SKETCH STUDIO // Maker Edge Agent</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -17,6 +17,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       --fg: #e6edf3;
       --muted: #8b949e;
       --accent: #58a6ff;
+      --accent2: #3fb950;
       --line-hl: rgba(88, 166, 255, 0.08);
       --err-bg: rgba(248, 81, 73, 0.24);
       --kw: #ff7b72;
@@ -25,14 +26,18 @@ const char index_html[] PROGMEM = R"rawliteral(
       --str: #a5d6ff;
       --num: #79c0ff;
       --com: #8b949e;
+      --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-code: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; height: 100dvh;
       background: var(--bg); color: var(--fg);
-      font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Courier New', monospace;
+      font-family: var(--font-ui);
+      font-size: 12px;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
       display: flex; flex-direction: column; overflow: hidden;
     }
     #toolbar {
@@ -40,45 +45,96 @@ const char index_html[] PROGMEM = R"rawliteral(
       padding: 6px 10px; display: flex; justify-content: space-between;
       align-items: center; gap: 6px; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #f0f6fc; }
+    .brand {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 14px; font-weight: 800; letter-spacing: 0.04em; color: #f0f6fc;
+    }
     .badge {
-      font-size: 10px; padding: 2px 6px; border-radius: 999px;
-      background: var(--panel2); color: var(--accent); border: 1px solid var(--border); font-weight: 700;
+      font-family: var(--font-code);
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: var(--panel2); color: var(--accent); border: 1px solid var(--border); font-weight: 800;
     }
     .btn {
+      font-family: var(--font-ui);
       background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 4px 8px; font-family: inherit;
-      font-size: 11px; font-weight: 700; cursor: pointer;
+      border-radius: 5px; padding: 4px 9px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.01em; cursor: pointer;
     }
     .btn:hover { border-color: #58a6ff; background: #262c36; }
     .btn.active-tog { border-color: #3fb950; color: #3fb950; }
-    .btn-run { background: #238636; color: #ffffff; border-color: #2ea043; }
+    .btn-run { background: #238636; color: #ffffff; border-color: #2ea043; font-weight: 800; }
     .btn-run:hover { background: #2ea043; }
-    .btn-stop { background: #da3633; color: #ffffff; border-color: #f85149; }
+    .btn-agent { background: #1f6feb; color: #ffffff; border-color: #388bfd; font-weight: 800; }
+    .btn-agent:hover { background: #388bfd; }
+    .btn-stop { background: #da3633; color: #ffffff; border-color: #f85149; font-weight: 800; }
     .btn-stop:hover { background: #f85149; }
     select {
+      font-family: var(--font-ui);
       background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 4px 6px; font-family: inherit; font-size: 11px; font-weight: 700;
-      max-width: 260px;
+      border-radius: 5px; padding: 4px 7px; font-size: 11px; font-weight: 700;
+      max-width: 290px;
     }
     #tabbar {
       flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
       padding: 3px 10px; display: flex; align-items: center; gap: 4px; overflow-x: auto;
     }
     .tab {
+      font-family: var(--font-code);
       background: var(--bg); color: var(--muted); border: 1px solid var(--border);
       border-radius: 5px 5px 0 0; padding: 3px 9px; font-size: 11px; font-weight: 700;
       cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
     }
-    .tab.active { background: var(--panel2); color: #f0f6fc; border-bottom-color: var(--panel2); }
-    .tab-x { color: var(--muted); font-weight: 700; }
+    .tab.active { background: var(--panel2); color: #f0f6fc; border-bottom-color: var(--panel2); font-weight: 800; }
+    .tab-x { color: var(--muted); font-weight: 800; }
     .tab-x:hover { color: #f85149; }
+
+    #agent-bar {
+      flex-shrink: 0; background: #121822; border-bottom: 1px solid var(--border);
+      padding: 6px 10px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .agent-top {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .agent-tag {
+      font-family: var(--font-ui);
+      font-size: 10px; font-weight: 800; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 4px;
+      background: rgba(88, 166, 255, 0.14); color: var(--accent); border: 1px solid rgba(88, 166, 255, 0.35);
+    }
+    #agent-prompt {
+      flex: 1; min-width: 220px; background: var(--bg); color: var(--fg);
+      border: 1px solid var(--border); border-radius: 5px; padding: 5px 9px;
+      font-family: var(--font-ui); font-size: 11.5px; font-weight: 600; outline: none;
+    }
+    #agent-prompt:focus { border-color: var(--accent); }
+    .intent-cats-row {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .cat-select {
+      background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
+      border-radius: 5px; padding: 3px 6px; font-family: var(--font-ui); font-size: 10.5px;
+      font-weight: 700; max-width: 225px;
+    }
+    .cat-select:focus { border-color: var(--accent); outline: none; }
+    .agent-slots {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: var(--muted); font-weight: 700;
+    }
+    .slot-item {
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .slot-item input {
+      width: 58px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+      border-radius: 4px; padding: 2px 5px; font-family: var(--font-code); font-size: 10.5px; font-weight: 600;
+    }
+    #agent-status {
+      font-family: var(--font-ui);
+      font-size: 10.5px; color: var(--accent); font-weight: 700;
+    }
 
     #workspace {
       flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px;
     }
     #editor-card {
-      height: 54%; min-height: 120px; display: flex; flex-direction: column;
+      height: 52%; min-height: 110px; display: flex; flex-direction: column;
       background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
     }
     #split-resizer {
@@ -99,13 +155,16 @@ const char index_html[] PROGMEM = R"rawliteral(
       padding: 3px 10px; font-size: 11px; color: var(--muted); font-weight: 700;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
+    .subbar-right {
+      display: flex; align-items: center; gap: 8px;
+    }
     #symbar {
       flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
       padding: 3px 8px; display: flex; gap: 4px; overflow-x: auto; align-items: center;
     }
     .sym-btn {
       background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 4px; padding: 2px 7px; font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+      border-radius: 4px; padding: 2px 7px; font-family: var(--font-code); font-size: 11px; font-weight: 700; cursor: pointer;
     }
     .sym-btn:hover { border-color: #58a6ff; }
 
@@ -114,17 +173,18 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
     #gutter {
       width: 48px; background: var(--panel); color: #6e7681;
-      border-right: 1px solid var(--border); padding: 8px 6px 8px 2px;
-      text-align: right; font-size: 14px; font-weight: 700; line-height: 1.48;
+      border-right: 1px solid var(--border); padding: 10px 6px 10px 2px;
+      text-align: right; font-family: var(--font-code); font-size: 13.5px; font-weight: 500; line-height: 1.56;
       overflow: hidden; white-space: pre; user-select: none;
     }
     #code-stack { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
     #py-highlight, #py-code {
-      position: absolute; inset: 0; margin: 0; padding: 8px 12px;
-      font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Courier New', monospace;
-      font-size: 14px; font-weight: 700; line-height: 1.48; letter-spacing: 0.2px;
+      position: absolute; inset: 0; margin: 0; padding: 10px 14px;
+      font-family: var(--font-code);
+      font-size: 13.5px; font-weight: 500; line-height: 1.56; letter-spacing: 0.01em;
+      font-variant-ligatures: contextual;
       white-space: pre; overflow: auto; border: none; outline: none;
-      tab-size: 4; -webkit-font-smoothing: antialiased;
+      tab-size: 4; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
     }
     #py-highlight {
       color: var(--fg); pointer-events: none; z-index: 1;
@@ -134,21 +194,21 @@ const char index_html[] PROGMEM = R"rawliteral(
       background: transparent; color: transparent; caret-color: var(--accent);
       resize: none; z-index: 2; user-select: text;
     }
-    .line-box { display: inline-block; width: 100%; min-height: 1.48em; }
+    .line-box { display: inline-block; width: 100%; min-height: 1.56em; }
     .cur-line { background: var(--line-hl); }
     .lint-line { background: rgba(210, 153, 34, 0.16); outline: 1px solid #d29922; }
     .err-line { background: var(--err-bg); outline: 1px solid #f85149; }
 
-    .tok-kw  { color: var(--kw); font-weight: 700; }
-    .tok-bi  { color: var(--bi); font-weight: 700; }
-    .tok-hw  { color: var(--hw); font-weight: 700; }
-    .tok-str { color: var(--str); font-weight: 700; }
-    .tok-num { color: var(--num); font-weight: 700; }
-    .tok-com { color: var(--com); font-weight: 700; font-style: italic; }
+    .tok-kw  { color: var(--kw); font-weight: 600; }
+    .tok-bi  { color: var(--bi); font-weight: 600; }
+    .tok-hw  { color: var(--hw); font-weight: 600; }
+    .tok-str { color: var(--str); font-weight: 500; }
+    .tok-num { color: var(--num); font-weight: 600; }
+    .tok-com { color: var(--com); font-weight: 500; font-style: italic; }
 
     #lint-bar {
       flex-shrink: 0; background: var(--panel); border-top: 1px solid var(--border);
-      padding: 4px 10px; font-size: 11px; font-weight: 700; color: #3fb950;
+      padding: 4px 10px; font-family: var(--font-ui); font-size: 11px; font-weight: 700; color: #3fb950;
       max-height: 54px; overflow-y: auto; white-space: pre-wrap;
     }
     #lint-bar.has-issues { background: rgba(210, 153, 34, 0.12); color: #e3b341; border-top-color: #d29922; }
@@ -158,13 +218,14 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
     #fpga-strip {
       flex-shrink: 0; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+      border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 700;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
     .reg-grid { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .reg-chip {
+      font-family: var(--font-code);
       background: var(--panel2); border: 1px solid var(--border);
-      border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 700;
+      border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 600;
       cursor: pointer;
     }
     .reg-chip:hover { border-color: var(--accent); }
@@ -173,7 +234,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
     .poke-mini input {
       width: 58px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 4px; padding: 2px 5px; font-family: inherit; font-size: 11px; font-weight: 700;
+      border-radius: 4px; padding: 2px 5px; font-family: var(--font-code); font-size: 11px; font-weight: 600;
     }
 
     #bottom-split {
@@ -189,12 +250,16 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
     .pane-hdr {
       flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 4px 10px; font-size: 11px; font-weight: 700;
-      display: flex; justify-content: space-between; align-items: center;
+      padding: 4px 10px; font-family: var(--font-ui); font-size: 11px; font-weight: 800; letter-spacing: 0.02em;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .pane-hdr-actions {
+      display: flex; align-items: center; gap: 6px;
     }
     #py-out, #vars-body {
-      flex: 1; min-height: 0; overflow-y: auto; padding: 7px 10px;
-      font-size: 12px; font-weight: 700; line-height: 1.42; white-space: pre-wrap; word-break: break-word;
+      flex: 1; min-height: 0; overflow-y: auto; padding: 8px 11px;
+      font-family: var(--font-code); font-size: 12.5px; font-weight: 500; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+      -webkit-font-smoothing: antialiased;
     }
     #input-row {
       display: none; align-items: center; gap: 6px;
@@ -203,7 +268,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     #py-stdin {
       flex: 1; background: var(--bg); color: var(--fg);
       border: 1px solid var(--border); border-radius: 5px;
-      padding: 4px 8px; font-family: inherit; font-size: 12px; font-weight: 700; outline: none;
+      padding: 4px 8px; font-family: var(--font-code); font-size: 12px; font-weight: 500; outline: none;
     }
 
     #modal-bg {
@@ -214,27 +279,24 @@ const char index_html[] PROGMEM = R"rawliteral(
       background: var(--panel); color: var(--fg); border: 1px solid var(--border);
       border-radius: 8px; max-width: 680px; width: 100%; padding: 14px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.65); max-height: 85dvh; overflow-y: auto;
+      font-family: var(--font-ui);
     }
     .fpga-help-line {
-      width: 100%; font-size: 10px; color: var(--muted); font-weight: 600;
-      margin-top: 2px; line-height: 1.35;
+      width: 100%; font-size: 10.5px; color: var(--muted); font-weight: 500;
+      margin-top: 2px; line-height: 1.4;
     }
     .help-sec {
       border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
       margin-bottom: 10px; background: var(--bg);
     }
     .help-sec h4 {
-      margin: 0 0 6px 0; font-size: 12px; color: var(--accent);
+      margin: 0 0 6px 0; font-size: 12px; color: var(--accent); font-weight: 800;
     }
     .help-sec ul {
       margin: 4px 0 0 0; padding-left: 18px;
     }
     .help-sec li {
       margin-bottom: 4px; color: var(--fg);
-    }
-    .kbd-pill {
-      background: var(--panel2); border: 1px solid var(--border); border-radius: 4px;
-      padding: 1px 5px; font-size: 10px; color: #f0f6fc;
     }
     .api-table {
       width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px;
@@ -243,10 +305,10 @@ const char index_html[] PROGMEM = R"rawliteral(
       border: 1px solid var(--border); padding: 5px 7px; text-align: left; vertical-align: top;
     }
     .api-table th {
-      background: var(--panel2); color: var(--accent); font-weight: 700;
+      background: var(--panel2); color: var(--accent); font-weight: 800;
     }
     .api-table code {
-      color: #d2a8ff; font-weight: 700;
+      font-family: var(--font-code); color: #d2a8ff; font-weight: 600;
     }
   </style>
 </head>
@@ -264,33 +326,43 @@ const char index_html[] PROGMEM = R"rawliteral(
       <button id="btn-export" class="btn" type="button" title="Download active sketch as a .py file to your device">Export Sketch</button>
       <button id="btn-clear" class="btn" type="button" title="Clear the Sketch Console output and line error highlight">Clear</button>
       <button id="btn-help" class="btn" type="button" title="Open guide on FPGA registers, Studio features, API reference, and debugging">Help</button>
-      <select id="samples" title="Load a pin-aware example sketch into the editor">
+      <select id="samples" title="Load a real hardware/network example sketch into the editor">
         <option value="">-- Shrike-Fi Sketch Library --</option>
-        <optgroup label="GPIO, PWM &amp; Analog">
+        <optgroup label="Wi-Fi, Real HTTP GET / POST &amp; JSON">
+          <option value="wifi_connect_sta">Wi-Fi STA Connect, IP &amp; SSID Scan</option>
+          <option value="wifi_http_get_live">Real HTTP GET (httpbin) + JSON Extract</option>
+          <option value="wifi_http_post_live">Real HTTP POST Sensor/FPGA + JSON Extract</option>
+          <option value="wifi_net_check">AP/STA Status, Clients &amp; Scan</option>
+        </optgroup>
+        <optgroup label="IR Blaster: Atomberg Fan &amp; AC">
+          <option value="ir_atomberg_fan">IR Blaster: Atomberg Fan (38kHz Frame)</option>
+          <option value="ir_ac_controller">IR Blaster: Split AC + FPGA Reg Log</option>
+        </optgroup>
+        <optgroup label="GPIO, PWM &amp; Actuators">
           <option value="gpio_control_all">GPIO, Pull-Up &amp; Soft PWM Sketch</option>
           <option value="led_blink">LED Blink Sketch (Custom Pin)</option>
           <option value="led_sos">Morse SOS Beacon Sketch</option>
           <option value="pwm_led_dimmer">Hardware PWM LED / Motor Sketch</option>
-          <option value="adc_i2c_probe">ADC Analog &amp; I2C Bus Scanner</option>
           <option value="buzzer_active">Active Buzzer Alert Sketch</option>
           <option value="buzzer_tone">Passive Buzzer Tone Sketch</option>
           <option value="led_bar_chaser">Multi-Pin LED Bar Chaser Sketch</option>
         </optgroup>
-        <optgroup label="OLED &amp; Sensors">
+        <optgroup label="Sensors, I2C &amp; OLED">
           <option value="oled_hello">OLED Telemetry (SDA=7, SCL=6)</option>
           <option value="temp_oled">Temp &amp; Pin Poll -&gt; OLED Sketch</option>
           <option value="sensor_alert">Sensor Trigger -&gt; LED &amp; Buzzer</option>
           <option value="btn_oled">Pull-Up Button -&gt; OLED Status</option>
           <option value="dual_button_counter">Two-Button Up/Down Counter</option>
           <option value="oled_bar_graph">OLED Live Bar Graph (ADC / Pin)</option>
+          <option value="oled_radar_ping">OLED Sensor Sweep &amp; Pulse Logger</option>
+          <option value="adc_i2c_probe">ADC Analog &amp; I2C Bus Scanner</option>
         </optgroup>
-        <optgroup label="FPGA, Wi-Fi &amp; BLE">
+        <optgroup label="FPGA &amp; Algorithms">
           <option value="fpga_sweep">FPGA Register Sweep Sketch</option>
           <option value="fpga_bits">FPGA Bitmask &amp; Block Write</option>
           <option value="fpga_gpio_bridge">Pin Input -&gt; FPGA Bits &amp; OLED</option>
           <option value="fpga_pattern_seq">FPGA Step Sequencer &amp; OLED</option>
-          <option value="wifi_ble_bridge">Wi-Fi Scan &amp; BLE UART Sketch</option>
-          <option value="ble_gpio_ctrl">BLE Command -&gt; GPIO &amp; FPGA</option>
+          <option value="fpga_pwm_servo_gen">FPGA Register Duty Sweep &amp; OLED</option>
           <option value="fib">Fibonacci Recursion Sketch</option>
           <option value="fizz">FizzBuzz &amp; Lists Sketch</option>
           <option value="dict">Dicts &amp; Strings Sketch</option>
@@ -298,7 +370,84 @@ const char index_html[] PROGMEM = R"rawliteral(
       </select>
     </div>
     <div style="font-size:11px; color:var(--muted); font-weight:700;">
-      <span id="net-info">IP: -- | BLE:OFF</span> | <span id="run-stats">0ms</span> | <strong id="ws-status" style="color:#f85149;">LINK: DOWN</strong>
+      <span id="net-info">IP: --</span> | <span id="run-stats">0ms</span> | <strong id="ws-status" style="color:#f85149;">LINK: DOWN</strong>
+    </div>
+  </div>
+
+  <div id="agent-bar">
+    <div class="agent-top">
+      <span class="agent-tag">MAKER AGENT</span>
+      <input id="agent-prompt" type="text" placeholder="Chain real steps with 'then', e.g. 'connect ssid Airtel_fran_9544 pass secret then http get then show temp and fpga reg 0 on oled sda 7 scl 6'">
+      <button id="btn-agent-build" class="btn btn-agent" type="button" title="Build Python sketch from prompt or selected intent">Build Sketch</button>
+      <button id="btn-agent-run" class="btn btn-run" type="button" title="Build Python sketch and run immediately">Build &amp; Run</button>
+      <span id="agent-status">Mode: Real Hardware &amp; HTTP Agent</span>
+    </div>
+
+    <div class="intent-cats-row" id="intent-cats-row">
+      <select id="cat-gpio" class="cat-select" title="GPIO, Relay, Buzzer, LED & PWM control">
+        <option value="">[1. GPIO &amp; Actuators]</option>
+        <option value="gpio_blink">Blink LED / Relay on OUT PIN</option>
+        <option value="gpio_pulse_pattern">Pulse Actuator on OUT PIN</option>
+        <option value="pwm_servo_led">PWM Output on OUT PIN</option>
+        <option value="buzzer_square">Passive Buzzer Tone on OUT PIN</option>
+      </select>
+
+      <select id="cat-sensors" class="cat-select" title="Ultrasonic, IR obstacle/beam, PIR motion, ADC & Temp sensors">
+        <option value="">[2. Sensors: US / IR / PIR / ADC]</option>
+        <option value="ultrasonic_ping">Ultrasonic Echo Ping (AUX TRIG / IN ECHO)</option>
+        <option value="ir_obstacle">IR Obstacle Sensor Read (IN PIN)</option>
+        <option value="pir_motion">PIR Motion Detector Poll (IN PIN)</option>
+        <option value="adc_analog_read">ADC Analog Read (IN PIN)</option>
+        <option value="chip_temp_read">Read ESP32-S3 Chip Temp</option>
+      </select>
+
+      <select id="cat-ext" class="cat-select" title="OLED display, I2C bus scan & external camera/trigger pins">
+        <option value="">[3. OLED, I2C &amp; Trigger]</option>
+        <option value="oled_telemetry">OLED Status Card (Temp + FPGA Reg)</option>
+        <option value="oled_bar">OLED Bar Graph from ADC (IN PIN)</option>
+        <option value="i2c_bus_scan">Scan I2C Bus on SDA / SCL</option>
+        <option value="ext_pin_trigger">Pulse External Trigger Pin (OUT PIN)</option>
+      </select>
+
+      <select id="cat-fpga" class="cat-select" title="FPGA SPI registers, bitmasks, block writes & sequencers">
+        <option value="">[4. FPGA Regs &amp; Logic]</option>
+        <option value="fpga_poke_reg">Poke Byte to FPGA Register</option>
+        <option value="fpga_bitmask">Set &amp; Clear Bitmask on FPGA Reg</option>
+        <option value="fpga_seq_sweep">FPGA Byte Sequencer &amp; Readback</option>
+      </select>
+
+      <select id="cat-net" class="cat-select" title="Wi-Fi STA connect, real HTTP GET/POST & json.get">
+        <option value="">[5. Wi-Fi &amp; Real HTTP]</option>
+        <option value="wifi_status_scan">Wi-Fi IP, Clients &amp; SSID Scan</option>
+        <option value="wifi_connect_sta">Wi-Fi STA Connect (SSID / Pass)</option>
+        <option value="http_get_live">Real HTTP GET + json.get</option>
+        <option value="http_post_live">Real HTTP POST Telemetry + json.get</option>
+      </select>
+
+      <select id="cat-ir" class="cat-select" title="IR blaster control for Atomberg fans and ACs">
+        <option value="">[6. IR Blaster: Fan &amp; AC]</option>
+        <option value="ir_atomberg_fan_cmd">Atomberg Fan IR Frame (OUT PIN)</option>
+        <option value="ir_ac_cmd">AC IR Frame + FPGA Log (OUT PIN)</option>
+      </select>
+
+      <select id="cat-auto" class="cat-select" title="Chained real hardware & network workflows">
+        <option value="">[7. Automation Chains]</option>
+        <option value="chain_ir_alarm_oled">IR Sensor -&gt; Buzzer Pulse -&gt; OLED</option>
+        <option value="chain_us_fpga_oled">Ultrasonic Ping -&gt; FPGA Reg -&gt; OLED</option>
+        <option value="chain_wifi_post_oled">Wi-Fi Connect -&gt; HTTP POST -&gt; OLED</option>
+        <option value="chain_temp_ac_fpga">Chip Temp -&gt; AC IR Frame -&gt; FPGA</option>
+      </select>
+    </div>
+
+    <div class="agent-slots">
+      <span class="slot-item" title="Primary output GPIO (LED / buzzer / PWM / relay / IR LED)">OUT:<input id="slot-pin" type="text" value="21"></span>
+      <span class="slot-item" title="Primary input GPIO (button / IR / PIR / ADC / ultrasonic echo)">IN:<input id="slot-inpin" type="text" value="4"></span>
+      <span class="slot-item" title="Secondary pin (ultrasonic TRIG or second GPIO)">AUX:<input id="slot-auxpin" type="text" value="5"></span>
+      <span class="slot-item" title="I2C / OLED SDA GPIO">SDA:<input id="slot-sda" type="text" value="7"></span>
+      <span class="slot-item" title="I2C / OLED SCL GPIO">SCL:<input id="slot-scl" type="text" value="6"></span>
+      <span class="slot-item" title="FPGA register (0..7)">REG:<input id="slot-reg" type="text" value="0"></span>
+      <span class="slot-item" title="Byte value, PWM duty, or bitmask">VAL:<input id="slot-val" type="text" value="0xA5"></span>
+      <span class="slot-item" title="Loop count / repeats">CNT:<input id="slot-cnt" type="text" value="4"></span>
     </div>
   </div>
 
@@ -308,7 +457,10 @@ const char index_html[] PROGMEM = R"rawliteral(
     <div id="editor-card">
       <div id="subbar">
         <span id="active-file-label">main.py</span>
-        <span id="cursor-info">Ln 1, Col 1</span>
+        <div class="subbar-right">
+          <button id="btn-copy-code" class="btn" type="button" title="Copy current Python sketch to clipboard">Copy Code</button>
+          <span id="cursor-info">Ln 1, Col 1</span>
+        </div>
       </div>
       <div id="symbar">
         <button class="sym-btn" type="button" data-ins="    ">+Indent</button>
@@ -351,7 +503,7 @@ const char index_html[] PROGMEM = R"rawliteral(
             <input id="poke-val" type="text" value="0xA5" title="8-bit byte to write (hex like 0xA5 or decimal 0..255)">
             <button id="btn-fpga-poke" class="btn" type="button" title="Write (Poke) the byte value into the selected FPGA register over SPI">Poke</button>
           </span>
-          <button id="btn-fpga-poll" class="btn" type="button" title="Toggle automatic 600ms polling of FPGA registers and Wi-Fi/BLE status">Auto Poll</button>
+          <button id="btn-fpga-poll" class="btn" type="button" title="Toggle automatic 600ms polling of FPGA registers and Wi-Fi status">Auto Poll</button>
           <button id="btn-fpga-read" class="btn" type="button" title="Fetch a one-time snapshot of FPGA registers 0x00..0x07 and network status">Read FPGA</button>
         </div>
         <div class="fpga-help-line">
@@ -363,7 +515,10 @@ const char index_html[] PROGMEM = R"rawliteral(
         <div id="console-card">
           <div class="pane-hdr">
             <span>SKETCH CONSOLE / OUTPUT</span>
-            <span id="run-state" style="color:#3fb950;">READY</span>
+            <div class="pane-hdr-actions">
+              <button id="btn-copy-out" class="btn" type="button" title="Copy console output to clipboard">Copy Output</button>
+              <span id="run-state" style="color:#3fb950;">READY</span>
+            </div>
           </div>
           <div id="py-out"></div>
           <div id="input-row">
@@ -410,6 +565,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       const pokeRegEl = document.getElementById('poke-reg');
       const pokeValEl = document.getElementById('poke-val');
       const pollBtnEl = document.getElementById('btn-fpga-poll');
+      const copyCodeBtnEl = document.getElementById('btn-copy-code');
+      const copyOutBtnEl = document.getElementById('btn-copy-out');
       const inRow = document.getElementById('input-row');
       const stdinEl = document.getElementById('py-stdin');
       const promptTxt = document.getElementById('prompt-txt');
@@ -424,6 +581,18 @@ const char index_html[] PROGMEM = R"rawliteral(
       const modalTitle = document.getElementById('modal-title');
       const modalContent = document.getElementById('modal-content');
 
+      const agentPromptEl = document.getElementById('agent-prompt');
+      const agentStatusEl = document.getElementById('agent-status');
+      const slotPinEl = document.getElementById('slot-pin');
+      const slotInPinEl = document.getElementById('slot-inpin');
+      const slotAuxPinEl = document.getElementById('slot-auxpin');
+      const slotSdaEl = document.getElementById('slot-sda');
+      const slotSclEl = document.getElementById('slot-scl');
+      const slotRegEl = document.getElementById('slot-reg');
+      const slotValEl = document.getElementById('slot-val');
+      const slotCntEl = document.getElementById('slot-cnt');
+      const catSelectIds = ['cat-gpio', 'cat-sensors', 'cat-ext', 'cat-fpga', 'cat-net', 'cat-ir', 'cat-auto'];
+
       let ws = null;
       let reconnectTimer = null;
       let pollTimer = null;
@@ -432,6 +601,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       let errorLine = 0;
       let lintLines = new Set();
       let activeTab = 'main.py';
+      let lastSelectedIntent = '';
 
       let draggingSplit = false;
       const startDrag = (e) => {
@@ -462,25 +632,63 @@ const char index_html[] PROGMEM = R"rawliteral(
       }, { passive: false });
       window.addEventListener('touchend', stopDrag);
 
+      const copyTextToClipboard = (text, btn, defaultLabel) => {
+        const markCopied = () => {
+          if (!btn) return;
+          btn.textContent = 'Copied!';
+          btn.classList.add('active-tog');
+          setTimeout(() => {
+            btn.textContent = defaultLabel;
+            btn.classList.remove('active-tog');
+          }, 1200);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(markCopied).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (_) {}
+            ta.remove();
+            markCopied();
+          });
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          ta.remove();
+          markCopied();
+        }
+      };
+
+      copyCodeBtnEl.addEventListener('click', () => {
+        copyTextToClipboard(codeEl.value, copyCodeBtnEl, 'Copy Code');
+      });
+      copyOutBtnEl.addEventListener('click', () => {
+        copyTextToClipboard(outEl.textContent || '', copyOutBtnEl, 'Copy Output');
+      });
+
       const tabs = {
         'main.py': [
           '# Shrike-Fi OLED + FPGA telemetry sketch with explicit SDA/SCL pins',
-          'i2c_addr = 0x3C       # CHANGE THIS to your OLED I2C address (often 0x3C or 0x3D)',
-          'sda_pin = 7         # CHANGE THIS to the GPIO connected to OLED SDA',
-          'scl_pin = 6         # CHANGE THIS to the GPIO connected to OLED SCL',
-          'ok = oled.init(i2c_addr, sda_pin, scl_pin)  # Pass (addr, sda, scl) explicitly',
-          'oled.clear()        # Clear framebuffer before drawing new graphics/text',
-          'oled.rect(0, 0, 128, 64, 1)  # Draw border (x, y, width, height, pixel_on)',
-          'oled.text("SHRIKE-FI FPGA", 8, 8)  # Header text at (8, 8)',
-          'oled.text(f"TEMP: {round(sensor.temp_c(), 1)} C", 8, 24)  # Chip temperature',
-          'oled.text(f"REG0: {hex(fpga.peek(0))}", 8, 40)  # FPGA register 0 readout',
-          'oled.show()         # Flush framebuffer to OLED',
+          'i2c_addr = 0x3C       # CHANGE THIS to your OLED I2C address (0x3C or 0x3D)',
+          'sda_pin = 7         # CHANGE THIS to GPIO connected to OLED SDA',
+          'scl_pin = 6         # CHANGE THIS to GPIO connected to OLED SCL',
+          'ok = oled.init(i2c_addr, sda_pin, scl_pin)',
+          'oled.clear()',
+          'oled.rect(0, 0, 128, 64, 1)',
+          'oled.text("SHRIKE-FI FPGA", 8, 8)',
+          'oled.text(f"TEMP: {round(sensor.temp_c(), 1)} C", 8, 24)',
+          'oled.text(f"REG0: {hex(fpga.peek(0))}", 8, 40)',
+          'oled.show()',
           'print("OLED ready:", ok, "SDA:", sda_pin, "SCL:", scl_pin, "Temp C:", sensor.temp_c())'
         ].join('\n'),
         'sensors_oled.py': [
           '# Poll temperature & digital sensor pin and update OLED continuously',
           'dig_pin = 4         # CHANGE THIS to your digital sensor/switch GPIO',
-          'use_pullup = 0      # Set to 1 for internal pull-up on dig_pin, or 0 for plain input',
+          'use_pullup = 0      # 1 for internal pull-up, 0 for plain input',
           'poll_count = 5      # CHANGE THIS to number of loop iterations',
           'poll_ms = 600       # CHANGE THIS to delay between readings (ms)',
           'oled_addr = 0x3C    # CHANGE THIS if OLED address is 0x3D',
@@ -511,13 +719,169 @@ const char index_html[] PROGMEM = R"rawliteral(
       };
 
       const SAMPLES = {
+        wifi_connect_sta: [
+          '# Connect Shrike-Fi STA to Wi-Fi AP, inspect IPs & scan nearby SSIDs',
+          'ssid = "YOUR_WIFI_SSID"      # CHANGE THIS to your Wi-Fi SSID',
+          'password = "YOUR_WIFI_PASS"  # CHANGE THIS to your Wi-Fi password',
+          'ok = wifi.connect(ssid, password, 15000)',
+          'print("STA connected:", ok, "STA IP:", wifi.sta_ip(), "AP IP:", wifi.ip())',
+          'aps = wifi.scan()',
+          'print("Nearby Wi-Fi SSIDs:", aps)'
+        ].join('\n'),
+        wifi_http_get_live: [
+          '# Connect STA to Wi-Fi, perform real HTTP GET with query params & extract JSON fields',
+          'ssid = "YOUR_WIFI_SSID"      # CHANGE THIS to your Wi-Fi SSID',
+          'password = "YOUR_WIFI_PASS"  # CHANGE THIS to your Wi-Fi password',
+          'device_id = "shrike-fi-01"',
+          'ok = wifi.connect(ssid, password, 15000)',
+          'print("STA connected:", ok, "STA IP:", wifi.sta_ip())',
+          'if ok:',
+          '    temp_val = round(sensor.temp_c(), 1)',
+          '    url = f"http://httpbin.org/get?device={device_id}&temp={temp_val}"',
+          '    body = http.get(url)',
+          '    print("GET bytes:", len(body))',
+          '    print("Origin IP:", json.get(body, "origin"))',
+          '    print("URL echoed:", json.get(body, "url"))'
+        ].join('\n'),
+        wifi_http_post_live: [
+          '# Connect STA to Wi-Fi, POST live sensor/FPGA telemetry over HTTP & inspect response',
+          'ssid = "YOUR_WIFI_SSID"      # CHANGE THIS to your Wi-Fi SSID',
+          'password = "YOUR_WIFI_PASS"  # CHANGE THIS to your Wi-Fi password',
+          'ok = wifi.connect(ssid, password)',
+          'print("STA connected:", ok, "STA IP:", wifi.sta_ip())',
+          'if ok:',
+          '    temp_c = round(sensor.temp_c(), 1)',
+          '    reg0 = fpga.peek(0)',
+          '    payload = "device=shrike-fi&ip=" + wifi.sta_ip() + "&temp_c=" + str(temp_c) + "&reg0=" + str(reg0)',
+          '    resp = http.post("http://httpbin.org/post", payload)',
+          '    print("POST bytes:", len(resp))',
+          '    print("Form data echoed:", json.get(resp, "form"))',
+          '    print("Origin IP:", json.get(resp, "origin"))'
+        ].join('\n'),
+        wifi_net_check: [
+          '# Print AP IP, STA IP, connected AP client count & scanned Wi-Fi networks',
+          'print("AP IP:", wifi.ip(), "STA IP:", wifi.sta_ip(), "AP Clients:", wifi.clients())',
+          'ssids = wifi.scan()',
+          'print("Scanned SSIDs:", ssids)'
+        ].join('\n'),
+        ir_atomberg_fan: [
+          '# IR Blaster for Atomberg BLDC Fan (38 kHz modulated bursts on ir_pin)',
+          'ir_pin = 21         # CHANGE THIS to GPIO driving IR LED via NPN/MOSFET + resistor',
+          'cmd = "SPEED_3"     # Options: POWER, SPEED_1, SPEED_2, SPEED_3, SPEED_4, SPEED_5, BOOST, SLEEP',
+          'fan_codes = {',
+          '    "POWER":   0xE31C0001,',
+          '    "SPEED_1": 0xE31C0011,',
+          '    "SPEED_2": 0xE31C0012,',
+          '    "SPEED_3": 0xE31C0013,',
+          '    "SPEED_4": 0xE31C0014,',
+          '    "SPEED_5": 0xE31C0015,',
+          '    "BOOST":   0xE31C0021,',
+          '    "SLEEP":   0xE31C0031',
+          '}',
+          'def burst_38k(pin, cycles):',
+          '    pwm.write(pin, 128, 38000)',
+          '    ms = cycles // 38',
+          '    if ms < 1:',
+          '        ms = 1',
+          '    time.sleep_ms(ms)',
+          '    pwm.write(pin, 0, 38000)',
+          'def send_ir_frame(pin, code_word):',
+          '    burst_38k(pin, 340)',
+          '    time.sleep_ms(4)',
+          '    for bit_idx in range(32):',
+          '        bit = (code_word >> (31 - bit_idx)) & 1',
+          '        burst_38k(pin, 22)',
+          '        if bit == 1:',
+          '            time.sleep_ms(2)',
+          '        else:',
+          '            time.sleep_ms(1)',
+          '    burst_38k(pin, 22)',
+          '    gpio.write(pin, 0)',
+          'code_val = fan_codes[cmd] if cmd in fan_codes else 0xE31C0001',
+          'print(f"Sending Atomberg IR cmd={cmd} hex={hex(code_val)} on pin {ir_pin}")',
+          'send_ir_frame(ir_pin, code_val)',
+          'time.sleep_ms(80)',
+          'send_ir_frame(ir_pin, code_val)',
+          'print("Atomberg IR transmission complete")'
+        ].join('\n'),
+        ir_ac_controller: [
+          '# IR Blaster for Split AC (38 kHz bursts + mirror command byte to FPGA reg 2)',
+          'ir_pin = 21         # CHANGE THIS to IR emitter GPIO pin',
+          'ac_power = 1        # 1 = ON, 0 = OFF',
+          'temp_c = 24         # Target AC temperature (16..30 C)',
+          'swing_on = 1        # 1 = Swing ON, 0 = Swing OFF',
+          'ac_byte = ((ac_power & 1) << 7) | ((swing_on & 1) << 6) | (temp_c & 0x3F)',
+          'def send_ac_pulse(pin, mark_ms, space_ms):',
+          '    pwm.write(pin, 128, 38000)',
+          '    time.sleep_ms(mark_ms)',
+          '    pwm.write(pin, 0, 38000)',
+          '    time.sleep_ms(space_ms)',
+          'print(f"AC power={ac_power} temp={temp_c}C swing={swing_on} byte={hex(ac_byte)}")',
+          'send_ac_pulse(ir_pin, 9, 4)',
+          'for b in range(8):',
+          '    bit = (ac_byte >> (7 - b)) & 1',
+          '    if bit == 1:',
+          '        send_ac_pulse(ir_pin, 1, 2)',
+          '    else:',
+          '        send_ac_pulse(ir_pin, 1, 1)',
+          'send_ac_pulse(ir_pin, 1, 20)',
+          'gpio.write(ir_pin, 0)',
+          'fpga.poke(2, ac_byte)',
+          'print("AC IR frame sent & mirrored to FPGA reg 2:", hex(fpga.peek(2)))'
+        ].join('\n'),
+        oled_radar_ping: [
+          '# Ultrasonic/pulse sweep bar & status logger on OLED (SDA=7, SCL=6)',
+          'trig_pin = 5',
+          'echo_pin = 4',
+          'sda_pin = 7',
+          'scl_pin = 6',
+          'steps = 10',
+          'oled.init(0x3C, sda_pin, scl_pin)',
+          'for s in range(steps):',
+          '    gpio.write(trig_pin, 0)',
+          '    time.sleep_ms(2)',
+          '    gpio.write(trig_pin, 1)',
+          '    time.sleep_ms(5)',
+          '    gpio.write(trig_pin, 0)',
+          '    t0 = time.ticks_ms()',
+          '    state = gpio.read(echo_pin, 0)',
+          '    dt = time.ticks_ms() - t0',
+          '    bar_w = ((s + 1) * 110) // steps',
+          '    oled.clear()',
+          '    oled.text(f"PING #{s+1}/{steps} E:{state}", 4, 4)',
+          '    oled.text(f"DT:{dt}ms T:{round(sensor.temp_c(),1)}C", 4, 18)',
+          '    oled.rect(4, 34, 120, 14, 1)',
+          '    for x in range(bar_w):',
+          '        for y in range(37, 45):',
+          '            oled.pixel(8 + x, y, 1)',
+          '    oled.show()',
+          '    print(f"Ping #{s+1}: echo={state} dt={dt}ms")',
+          '    time.sleep_ms(160)'
+        ].join('\n'),
+        fpga_pwm_servo_gen: [
+          '# Drive FPGA register 1 with duty values, read back bits & show on OLED',
+          'reg_idx = 1',
+          'sda_pin = 7',
+          'scl_pin = 6',
+          'duties = [0x10, 0x40, 0x80, 0xC0, 0xFF, 0x40, 0x00]',
+          'oled.init(0x3C, sda_pin, scl_pin)',
+          'for d in duties:',
+          '    rb = fpga.poke(reg_idx, d)',
+          '    oled.clear()',
+          '    oled.text(f"FPGA REG {reg_idx} PWM", 4, 6)',
+          '    oled.text(f"HEX: {hex(rb)}", 4, 22)',
+          '    oled.text(f"BIN: {bin(rb)}", 4, 38)',
+          '    oled.show()',
+          '    print(f"Duty reg {reg_idx}: {hex(rb)} ({bin(rb)})")',
+          '    time.sleep_ms(180)'
+        ].join('\n'),
         gpio_control_all: [
           '# Pin-aware GPIO, pull-up & FPGA control sketch',
           'led_pin = 21        # CHANGE THIS to your LED output GPIO',
           'aux_out_pin = 5     # CHANGE THIS to your secondary output GPIO (LED/relay/buzzer)',
           'ctrl_in_pin = 4     # CHANGE THIS to your control input GPIO (button/sensor)',
-          'use_pullup = 1      # Set to 1 if ctrl_in_pin uses internal pull-up (button to GND)',
-          'active_low = 1      # Set to 1 when active state reads 0, or 0 when active reads 1',
+          'use_pullup = 1      # 1 for internal pull-up (button to GND), 0 for plain input',
+          'active_low = 1      # 1 when active reads 0, 0 when active reads 1',
           'def is_active(pin):',
           '    raw = gpio.read(pin, use_pullup)',
           '    if active_low == 1:',
@@ -555,7 +919,7 @@ const char index_html[] PROGMEM = R"rawliteral(
           'pwm_pin = 21        # CHANGE THIS to your PWM-capable output GPIO',
           'freq_hz = 1000      # CHANGE THIS to PWM frequency in Hz (e.g. 50 for servo, 1000 for LED)',
           'step_ms = 80        # CHANGE THIS to delay between duty steps (ms)',
-          'for duty in [0, 64, 128, 192, 255, 64, 0]:  # Duty cycle values (0..255)',
+          'for duty in [0, 64, 128, 192, 255, 64, 0]:',
           '    pwm.write(pwm_pin, duty, freq_hz)',
           '    print(f"Pin {pwm_pin} PWM duty={duty} @ {freq_hz}Hz")',
           '    time.sleep_ms(step_ms)',
@@ -566,35 +930,23 @@ const char index_html[] PROGMEM = R"rawliteral(
           'adc_pin = 1         # CHANGE THIS to an ADC-capable GPIO pin',
           'sda_pin = 7         # CHANGE THIS to your I2C SDA GPIO',
           'scl_pin = 6         # CHANGE THIS to your I2C SCL GPIO',
-          'raw_adc = adc.read(adc_pin)  # Read raw 12-bit analog value (0..4095)',
-          'found = i2c.scan(sda_pin, scl_pin)  # Scan I2C bus and return decimal addresses',
+          'raw_adc = adc.read(adc_pin)',
+          'found = i2c.scan(sda_pin, scl_pin)',
           'print(f"ADC pin {adc_pin} reading: {raw_adc}")',
           'print("I2C devices found (dec):", found)'
-        ].join('\n'),
-        wifi_ble_bridge: [
-          '# Wi-Fi network scan & BLE UART telemetry sketch on ESP32-S3',
-          'ble_name = "ShrikeFi-PyBox"  # CHANGE THIS to your BLE peripheral name',
-          'ble_ok = ble.init(ble_name)  # Initialize BLE UART service & advertising',
-          'ssids = wifi.scan()          # Scan nearby Wi-Fi APs',
-          'print("AP IP:", wifi.ip(), "BLE ready:", ble_ok, "Connected:", ble.connected())',
-          'print("Nearby SSIDs:", ssids)',
-          'ble.send(f"TEMP:{round(sensor.temp_c(), 1)} IP:{wifi.ip()}")',
-          'rx_msg = ble.poll()          # Read any incoming BLE RX bytes',
-          'if len(rx_msg) > 0:',
-          '    print("BLE RX:", rx_msg)'
         ].join('\n'),
         oled_hello: tabs['main.py'],
         temp_oled: tabs['sensors_oled.py'],
         sensor_alert: [
           '# Pin-aware sensor alert driving an indicator LED and alarm output pin',
           'sensor_pin = 6      # CHANGE THIS to your sensor/switch input GPIO',
-          'use_pullup = 0      # Set to 1 if sensor_pin needs internal pull-up',
-          'trigger_val = 1     # CHANGE THIS to 0 if your sensor triggers by pulling LOW',
+          'use_pullup = 0      # 1 for internal pull-up, 0 for plain input',
+          'trigger_val = 1     # CHANGE THIS to 0 if sensor triggers by pulling LOW',
           'alert_pin = 5       # CHANGE THIS to your buzzer/alarm output GPIO',
           'led_pin = 21        # CHANGE THIS to your status LED GPIO',
-          'ticks = 12          # CHANGE THIS to number of polling cycles',
-          'alert_ms = 150      # CHANGE THIS to alarm pulse duration (ms)',
-          'step_ms = 200       # CHANGE THIS to interval between checks (ms)',
+          'ticks = 12',
+          'alert_ms = 150',
+          'step_ms = 200',
           'for tick in range(ticks):',
           '    trig = gpio.read(sensor_pin, use_pullup)',
           '    if trig == trigger_val:',
@@ -614,13 +966,13 @@ const char index_html[] PROGMEM = R"rawliteral(
         btn_oled: [
           '# Pin-aware button reader showing live state on OLED (SDA/SCL configurable)',
           'btn_pin = 4         # CHANGE THIS to your button input GPIO',
-          'use_pullup = 1      # Set to 1 for button-to-GND, or 0 for external pull-up/down',
+          'use_pullup = 1      # 1 for button-to-GND, 0 for external pull-up/down',
           'pressed_val = 0     # CHANGE THIS to 1 if button reads HIGH when pressed',
-          'oled_addr = 0x3C    # CHANGE THIS to 0x3C or 0x3D',
-          'sda_pin = 7         # CHANGE THIS to OLED SDA GPIO',
-          'scl_pin = 6         # CHANGE THIS to OLED SCL GPIO',
-          'samples = 15        # CHANGE THIS to number of button checks',
-          'wait_ms = 150       # CHANGE THIS to poll interval (ms)',
+          'oled_addr = 0x3C',
+          'sda_pin = 7',
+          'scl_pin = 6',
+          'samples = 15',
+          'wait_ms = 150',
           'oled.init(oled_addr, sda_pin, scl_pin)',
           'for step in range(samples):',
           '    b = gpio.read(btn_pin, use_pullup)',
@@ -635,10 +987,10 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         led_blink: [
           '# Blink a single LED on any pin you specify',
-          'led_pin = 21        # CHANGE THIS to the GPIO connected to your LED',
-          'blinks = 6          # CHANGE THIS to how many on/off cycles to run',
-          'on_ms = 140         # CHANGE THIS to LED ON time in milliseconds',
-          'off_ms = 140        # CHANGE THIS to LED OFF time in milliseconds',
+          'led_pin = 21',
+          'blinks = 6',
+          'on_ms = 140',
+          'off_ms = 140',
           'for step in range(blinks):',
           '    gpio.write(led_pin, 1)',
           '    time.sleep_ms(on_ms)',
@@ -648,11 +1000,11 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         led_sos: [
           '# Send Morse code SOS (... --- ...) on a configurable LED pin',
-          'led_pin = 21        # CHANGE THIS to your LED output GPIO',
-          'dot_ms = 120        # CHANGE THIS to dot duration (ms)',
-          'dash_ms = 360       # CHANGE THIS to dash duration (ms; typically 3x dot)',
-          'gap_ms = 120        # CHANGE THIS to gap between pulses (ms)',
-          'word_gap_ms = 240   # CHANGE THIS to gap between letters (ms)',
+          'led_pin = 21',
+          'dot_ms = 120',
+          'dash_ms = 360',
+          'gap_ms = 120',
+          'word_gap_ms = 240',
           'def pulse(ms):',
           '    gpio.write(led_pin, 1)',
           '    time.sleep_ms(ms)',
@@ -667,10 +1019,10 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         buzzer_active: [
           '# Active buzzer beep pattern on a configurable GPIO pin',
-          'buzz_pin = 5        # CHANGE THIS to the GPIO connected to your active buzzer',
-          'beeps = 4           # CHANGE THIS to total number of beeps',
-          'on_ms = 100         # CHANGE THIS to beep ON duration (ms)',
-          'pause_ms = 150      # CHANGE THIS to silence duration between beeps (ms)',
+          'buzz_pin = 5',
+          'beeps = 4',
+          'on_ms = 100',
+          'pause_ms = 150',
           'for i in range(beeps):',
           '    gpio.write(buzz_pin, 1)',
           '    time.sleep_ms(on_ms)',
@@ -680,9 +1032,9 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         buzzer_tone: [
           '# Passive buzzer square-wave tone on a configurable GPIO pin',
-          'buzz_pin = 5        # CHANGE THIS to the GPIO connected to your passive buzzer',
-          'half_period_ms = 2  # CHANGE THIS to tune pitch (1..10 ms; smaller = higher pitch)',
-          'cycles = 80         # CHANGE THIS to number of square-wave cycles',
+          'buzz_pin = 5',
+          'half_period_ms = 2',
+          'cycles = 80',
           'for _ in range(cycles):',
           '    gpio.write(buzz_pin, 1)',
           '    time.sleep_ms(half_period_ms)',
@@ -692,9 +1044,9 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         led_bar_chaser: [
           '# Chase across a list of custom LED pins defined in Python',
-          'led_pins = [21, 5, 4]  # CHANGE THIS list to the exact GPIOs wired to your LEDs',
-          'step_ms = 160          # CHANGE THIS to delay between LED steps (ms)',
-          'rounds = 3             # CHANGE THIS to number of full chase passes',
+          'led_pins = [21, 5, 4]',
+          'step_ms = 160',
+          'rounds = 3',
           'for r in range(rounds):',
           '    for p in led_pins:',
           '        gpio.write(p, 1)',
@@ -704,13 +1056,13 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         dual_button_counter: [
           '# Two-button counter (Up pin & Down pin) displayed on OLED',
-          'up_pin = 4          # CHANGE THIS to your Increment button GPIO',
-          'down_pin = 5        # CHANGE THIS to your Decrement button GPIO',
-          'use_pullup = 1      # Set to 1 if buttons connect pins to GND when pressed',
-          'active_state = 0    # CHANGE THIS to 1 if active-HIGH buttons are used',
-          'oled_addr = 0x3C    # CHANGE THIS if your OLED uses 0x3D',
-          'sda_pin = 7         # CHANGE THIS to OLED SDA GPIO',
-          'scl_pin = 6         # CHANGE THIS to OLED SCL GPIO',
+          'up_pin = 4',
+          'down_pin = 5',
+          'use_pullup = 1',
+          'active_state = 0',
+          'oled_addr = 0x3C',
+          'sda_pin = 7',
+          'scl_pin = 6',
           'oled.init(oled_addr, sda_pin, scl_pin)',
           'count = 0',
           'for _ in range(25):',
@@ -726,7 +1078,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         fpga_sweep: [
           '# Sweep test values across FPGA registers 0..7 over SPI and print hex + binary',
-          'reg_count = 8       # CHANGE THIS to number of FPGA registers to inspect (1..8)',
+          'reg_count = 8',
           'fpga.sweep()',
           'for reg in range(reg_count):',
           '    val = fpga.peek(reg)',
@@ -734,8 +1086,8 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         fpga_bits: [
           '# Bulk-write FPGA registers and toggle individual bitmasks',
-          'start_reg = 0       # CHANGE THIS to starting FPGA register index (0..7)',
-          'vals = [0x01, 0x02, 0x04, 0x08]  # CHANGE THIS list of bytes to write sequentially',
+          'start_reg = 0',
+          'vals = [0x01, 0x02, 0x04, 0x08]',
           'fpga.write_regs(vals, start_reg)',
           'v = fpga.set_bits(start_reg, 0x80)',
           'print("After set_bits 0x80:", hex(v), bin(v))',
@@ -744,12 +1096,12 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         fpga_gpio_bridge: [
           '# Bridge a physical input pin into FPGA register bit 0 and display on OLED',
-          'in_pin = 4          # CHANGE THIS to your input pin GPIO',
-          'use_pullup = 1      # Set to 1 if using internal pull-up',
-          'fpga_reg = 1        # CHANGE THIS to target FPGA register (0..7)',
-          'oled_addr = 0x3C    # CHANGE THIS if OLED uses 0x3D',
-          'sda_pin = 7         # CHANGE THIS to OLED SDA GPIO',
-          'scl_pin = 6         # CHANGE THIS to OLED SCL GPIO',
+          'in_pin = 4',
+          'use_pullup = 1',
+          'fpga_reg = 1',
+          'oled_addr = 0x3C',
+          'sda_pin = 7',
+          'scl_pin = 6',
           'oled.init(oled_addr, sda_pin, scl_pin)',
           'for i in range(10):',
           '    bit = gpio.read(in_pin, use_pullup) & 1',
@@ -766,7 +1118,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         fib: tabs['algos.py'],
         fizz: [
           '# FizzBuzz & list mutation sketch',
-          'limit = 21          # CHANGE THIS to set upper bound (exclusive)',
+          'limit = 21',
           'nums = []',
           'for n in range(1, limit):',
           '    if n % 15 == 0: nums.append("FizzBuzz")',
@@ -784,18 +1136,18 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         oled_bar_graph: [
           '# Draw a live bar graph on OLED from an ADC pin (pin-explicit)',
-          'adc_pin = 1         # CHANGE THIS to your analog input GPIO',
-          'oled_addr = 0x3C    # CHANGE THIS if OLED uses 0x3D',
-          'sda_pin = 7         # CHANGE THIS to OLED SDA GPIO',
-          'scl_pin = 6         # CHANGE THIS to OLED SCL GPIO',
+          'adc_pin = 1',
+          'oled_addr = 0x3C',
+          'sda_pin = 7',
+          'scl_pin = 6',
           'oled.init(oled_addr, sda_pin, scl_pin)',
           'for step in range(12):',
-          '    raw = adc.read(adc_pin)  # 0..4095 on ESP32-S3 ADC',
-          '    bar_w = (raw * 112) // 4095  # Scale reading to fit inside 112px bar',
+          '    raw = adc.read(adc_pin)',
+          '    bar_w = (raw * 112) // 4095',
           '    oled.clear()',
           '    oled.text(f"ADC PIN {adc_pin}: {raw}", 4, 6)',
-          '    oled.rect(4, 22, 120, 18, 1)  # Outer bar frame',
-          '    for x in range(bar_w):  # Fill bar interior',
+          '    oled.rect(4, 22, 120, 18, 1)',
+          '    for x in range(bar_w):',
           '        for y in range(25, 37):',
           '            oled.pixel(8 + x, y, 1)',
           '    oled.text(f"STEP {step + 1}/12", 4, 48)',
@@ -804,11 +1156,11 @@ const char index_html[] PROGMEM = R"rawliteral(
         ].join('\n'),
         fpga_pattern_seq: [
           '# Step through a byte pattern list into FPGA reg 0 & mirror on OLED',
-          'fpga_reg = 0        # CHANGE THIS to target FPGA register (0..7)',
-          'pattern = [0x01, 0x03, 0x07, 0x0F, 0x1F, 0x3F, 0x7F, 0xFF]  # CHANGE THIS byte sequence',
-          'oled_addr = 0x3C    # CHANGE THIS if OLED uses 0x3D',
-          'sda_pin = 7         # CHANGE THIS to OLED SDA GPIO',
-          'scl_pin = 6         # CHANGE THIS to OLED SCL GPIO',
+          'fpga_reg = 0',
+          'pattern = [0x01, 0x03, 0x07, 0x0F, 0x1F, 0x3F, 0x7F, 0xFF]',
+          'oled_addr = 0x3C',
+          'sda_pin = 7',
+          'scl_pin = 6',
           'oled.init(oled_addr, sda_pin, scl_pin)',
           'for b in pattern:',
           '    fpga.poke(fpga_reg, b)',
@@ -820,36 +1172,429 @@ const char index_html[] PROGMEM = R"rawliteral(
           '    oled.show()',
           '    print(f"Wrote {hex(b)} -> Read {hex(rb)} ({bin(rb)})")',
           '    time.sleep_ms(220)'
-        ].join('\n'),
-        ble_gpio_ctrl: [
-          '# Poll BLE RX messages and toggle an output GPIO + FPGA bitmask',
-          'out_pin = 21        # CHANGE THIS to your output LED/relay GPIO',
-          'fpga_reg = 1        # CHANGE THIS to target FPGA register (0..7)',
-          'ble_name = "ShrikeFi-PyBox"  # CHANGE THIS to your BLE device name',
-          'ble.init(ble_name)',
-          'print("BLE ready:", ble_name, "Connected:", ble.connected())',
-          'for i in range(15):',
-          '    rx = ble.poll().strip()',
-          '    if rx == "ON" or rx == "1":',
-          '        gpio.write(out_pin, 1)',
-          '        fpga.set_bits(fpga_reg, 0x01)',
-          '        ble.send("ACK:ON")',
-          '        print("BLE CMD ON -> pin", out_pin)',
-          '    elif rx == "OFF" or rx == "0":',
-          '        gpio.write(out_pin, 0)',
-          '        fpga.clear_bits(fpga_reg, 0x01)',
-          '        ble.send("ACK:OFF")',
-          '        print("BLE CMD OFF -> pin", out_pin)',
-          '    time.sleep_ms(250)'
         ].join('\n')
       };
+
+      const INTENT_TRAINING_PROMPTS = {
+        gpio_blink: 'blink led on out pin 21 5 times',
+        gpio_pulse_pattern: 'pulse actuator on out pin 5 4 times',
+        pwm_servo_led: 'set pwm on out pin 21 duty 160',
+        buzzer_square: 'play passive buzzer tone on out pin 5 for 60 cycles',
+        ultrasonic_ping: 'read ultrasonic trig pin 5 echo pin 4 for 5 samples',
+        ir_obstacle: 'read ir obstacle sensor on in pin 4 for 8 samples',
+        pir_motion: 'read pir motion sensor on in pin 6 for 10 samples',
+        adc_analog_read: 'read adc sensor on in pin 1 for 6 samples',
+        chip_temp_read: 'read esp32 chip temperature',
+        oled_telemetry: 'show temp and fpga reg 0 on oled sda 7 scl 6',
+        oled_bar: 'draw adc bar on oled from in pin 1 sda 7 scl 6',
+        i2c_bus_scan: 'scan i2c bus on sda 7 scl 6',
+        ext_pin_trigger: 'pulse trigger pin 21 for 3 shots',
+        fpga_poke_reg: 'poke 0xA5 to fpga reg 0',
+        fpga_bitmask: 'set and clear bitmask 0x80 on fpga reg 0',
+        fpga_seq_sweep: 'run byte sequencer on fpga reg 1',
+        wifi_status_scan: 'scan wifi ssids and print ip',
+        wifi_connect_sta: 'connect ssid YOUR_WIFI_SSID pass YOUR_WIFI_PASS',
+        http_get_live: 'http get http://httpbin.org/get',
+        http_post_live: 'http post http://httpbin.org/post',
+        ir_atomberg_fan_cmd: 'send ir atomberg fan speed 3 on out pin 21',
+        ir_ac_cmd: 'send ir ac cool 24c on out pin 21',
+        chain_ir_alarm_oled: 'read ir obstacle sensor on in pin 4 then pulse actuator on out pin 5 then show temp and fpga reg 0 on oled sda 7 scl 6',
+        chain_us_fpga_oled: 'read ultrasonic trig pin 5 echo pin 4 then poke 0x55 to fpga reg 1 then show temp and fpga reg 1 on oled sda 7 scl 6',
+        chain_wifi_post_oled: 'connect ssid YOUR_WIFI_SSID pass YOUR_WIFI_PASS then http post http://httpbin.org/post then show temp and fpga reg 0 on oled sda 7 scl 6',
+        chain_temp_ac_fpga: 'read esp32 chip temperature then send ir ac cool 24c on out pin 21 then poke 0x98 to fpga reg 2'
+      };
+
+      const parsePromptOverrides = (rawPrompt) => {
+        const p = String(rawPrompt || '').toLowerCase();
+        const trigM   = p.match(/\btrig(?:ger)?\s*pin\s+(\d+)\b/);
+        const echoM   = p.match(/\becho\s*pin\s+(\d+)\b/);
+        const outPinM = p.match(/\b(?:led|pwm|out|output|buzz|buzzer|relay|ir)?\s*pin\s+(\d+)\b/);
+        const inPinM  = p.match(/\b(?:in|input|btn|button|sensor|adc|ir|pir)\s*pin\s+(\d+)\b/);
+        const sdaM    = p.match(/\bsda\s+(\d+)\b/);
+        const sclM    = p.match(/\bscl\s+(\d+)\b/);
+        const regM    = p.match(/\breg(?:ister)?\s+(0x[0-9a-f]+|\d+)\b/);
+        const hexM    = p.match(/\b(0x[0-9a-f]+)\b/);
+        const valM    = p.match(/\b(?:val|value|poke|write|mask|duty|speed)\s+(0x[0-9a-f]+|\d+)\b/);
+        const cntM    = p.match(/\b(\d+)\s*(?:times|blinks|steps|samples|loops|cycles|shots)\b/);
+
+        if (trigM)   slotAuxPinEl.value = trigM[1];
+        if (echoM)   slotInPinEl.value = echoM[1];
+        if (outPinM) slotPinEl.value = outPinM[1];
+        if (inPinM)  slotInPinEl.value = inPinM[1];
+        if (sdaM)    slotSdaEl.value = sdaM[1];
+        if (sclM)    slotSclEl.value = sclM[1];
+        if (regM)    slotRegEl.value = regM[1];
+        if (valM)    slotValEl.value = valM[1];
+        else if (hexM) slotValEl.value = hexM[1];
+        if (cntM)    slotCntEl.value = cntM[1];
+      };
+
+      const detectStepIntent = (stepText) => {
+        const p = String(stepText || '').toLowerCase();
+        if (p.includes('atomberg') || (p.includes('ir') && p.includes('fan'))) return 'ir_atomberg_fan_cmd';
+        if (p.includes('ac') && (p.includes('ir') || p.includes('cool') || p.includes('24c') || p.includes('swing'))) return 'ir_ac_cmd';
+        if (p.includes('ultrasonic') || p.includes('echo') || p.includes('trig')) return 'ultrasonic_ping';
+        if (p.includes('pir') || p.includes('motion')) return 'pir_motion';
+        if (p.includes('ir') || p.includes('obstacle') || p.includes('line')) return 'ir_obstacle';
+        if (p.includes('trigger') || p.includes('shot')) return 'ext_pin_trigger';
+        if (p.includes('post')) return 'http_post_live';
+        if (p.includes('get') || p.includes('json') || p.includes('http')) return 'http_get_live';
+        if (p.includes('temp') || p.includes('temperature')) return 'chip_temp_read';
+        if (p.includes('wifi') && (p.includes('connect') || p.includes('ssid') || p.includes('pass'))) return 'wifi_connect_sta';
+        if (p.includes('wifi') || p.includes('ip') || p.includes('scan')) {
+          if (p.includes('i2c')) return 'i2c_bus_scan';
+          return 'wifi_status_scan';
+        }
+        if (p.includes('i2c')) return 'i2c_bus_scan';
+        if (p.includes('tone') || p.includes('square')) return 'buzzer_square';
+        if (p.includes('pulse') || p.includes('alarm') || p.includes('relay') || p.includes('buzzer')) return 'gpio_pulse_pattern';
+        if (p.includes('pwm') || p.includes('dim') || p.includes('servo')) return 'pwm_servo_led';
+        if (p.includes('bar')) return 'oled_bar';
+        if (p.includes('adc') || p.includes('analog') || p.includes('pot')) return 'adc_analog_read';
+        if (p.includes('seq') || p.includes('pattern') || p.includes('sweep')) return 'fpga_seq_sweep';
+        if (p.includes('mask') || p.includes('bit') || p.includes('set_bits') || p.includes('clear_bits')) return 'fpga_bitmask';
+        if (p.includes('fpga') || p.includes('poke') || p.includes('reg')) return 'fpga_poke_reg';
+        if (p.includes('oled') || p.includes('display')) return 'oled_telemetry';
+        return 'gpio_blink';
+      };
+
+      const splitChainedSteps = (rawPrompt) => {
+        const cleaned = String(rawPrompt || '').trim();
+        if (!cleaned) return [];
+        return cleaned
+          .split(/\s*(?:\band\s+then\b|\bthen\b|->|;)\s*/i)
+          .map((s) => s.trim())
+          .filter(Boolean);
+      };
+
+      const renderSingleStepLines = (stepIntent, stepText, ctx) => {
+        const { pin, inPin, auxPin, sda, scl, reg, val, cnt } = ctx;
+        const lines = ['# --- Step (' + stepIntent + '): ' + stepText + ' ---'];
+
+        const ssidMatch = String(stepText || '').match(/\bssid\s+([A-Za-z0-9_.-]+)\b/i);
+        const passMatch = String(stepText || '').match(/\bpass(?:word)?\s+([^\s]+)\b/i);
+        const urlMatch  = String(stepText || '').match(/\b(http:\/\/[^\s"']+)\b/i);
+        const ssidVal = ssidMatch ? ssidMatch[1] : 'YOUR_WIFI_SSID';
+        const passVal = passMatch ? passMatch[1] : 'YOUR_WIFI_PASS';
+        const defaultGetUrl  = urlMatch ? urlMatch[1] : 'http://httpbin.org/get';
+        const defaultPostUrl = urlMatch ? urlMatch[1] : 'http://httpbin.org/post';
+
+        switch (stepIntent) {
+          case 'gpio_blink':
+            lines.push(
+              'for _b in range(' + cnt + '):',
+              '    gpio.write(' + pin + ', 1)',
+              '    time.sleep_ms(140)',
+              '    gpio.write(' + pin + ', 0)',
+              '    time.sleep_ms(140)',
+              'print("Blinked OUT ' + pin + ' x' + cnt + '")'
+            );
+            break;
+
+          case 'gpio_pulse_pattern':
+            lines.push(
+              'for _p in range(' + cnt + '):',
+              '    gpio.write(' + pin + ', 1)',
+              '    time.sleep_ms(120)',
+              '    gpio.write(' + pin + ', 0)',
+              '    time.sleep_ms(180)',
+              'print("Pulsed actuator pin ' + pin + ' x' + cnt + '")'
+            );
+            break;
+
+          case 'pwm_servo_led':
+            lines.push(
+              'pwm.write(' + pin + ', ' + val + ', 1000)',
+              'print("PWM OUT ' + pin + ' duty=' + val + '")',
+              'time.sleep_ms(400)'
+            );
+            break;
+
+          case 'buzzer_square':
+            lines.push(
+              'for _c in range(' + cnt + '):',
+              '    gpio.write(' + pin + ', 1)',
+              '    time.sleep_ms(2)',
+              '    gpio.write(' + pin + ', 0)',
+              '    time.sleep_ms(2)',
+              'print("Played tone on pin ' + pin + '")'
+            );
+            break;
+
+          case 'ultrasonic_ping':
+            lines.push(
+              'for _u in range(' + cnt + '):',
+              '    gpio.write(' + auxPin + ', 0)',
+              '    time.sleep_ms(2)',
+              '    gpio.write(' + auxPin + ', 1)',
+              '    time.sleep_ms(5)',
+              '    gpio.write(' + auxPin + ', 0)',
+              '    _t0 = time.ticks_ms()',
+              '    _echo = gpio.read(' + inPin + ', 0)',
+              '    _dt = time.ticks_ms() - _t0',
+              '    print(f"US sample {_u}: trig=' + auxPin + ' echo=' + inPin + ' state={_echo} dt_ms={_dt}")',
+              '    time.sleep_ms(120)'
+            );
+            break;
+
+          case 'ir_obstacle':
+            lines.push(
+              'for _i in range(' + cnt + '):',
+              '    _ir = gpio.read(' + inPin + ', 1)',
+              '    print(f"IR pin ' + inPin + ' reading={_ir}")',
+              '    time.sleep_ms(150)'
+            );
+            break;
+
+          case 'pir_motion':
+            lines.push(
+              'for _m in range(' + cnt + '):',
+              '    _mot = gpio.read(' + inPin + ', 0)',
+              '    print(f"PIR pin ' + inPin + ' motion={_mot}")',
+              '    time.sleep_ms(200)'
+            );
+            break;
+
+          case 'adc_analog_read':
+            lines.push(
+              'for _a in range(' + cnt + '):',
+              '    _raw = adc.read(' + inPin + ')',
+              '    print(f"ADC pin ' + inPin + ' raw={_raw}")',
+              '    time.sleep_ms(140)'
+            );
+            break;
+
+          case 'chip_temp_read':
+            lines.push(
+              '_tc = sensor.temp_c()',
+              'print("ESP32-S3 temp C:", _tc)'
+            );
+            break;
+
+          case 'oled_telemetry':
+            lines.push(
+              'oled.init(0x3C, ' + sda + ', ' + scl + ')',
+              'oled.clear()',
+              'oled.rect(0, 0, 128, 64, 1)',
+              'oled.text("SHRIKE-FI MAKER", 8, 8)',
+              'oled.text(f"TEMP: {round(sensor.temp_c(), 1)} C", 8, 24)',
+              'oled.text(f"REG' + reg + ': {hex(fpga.peek(' + reg + '))}", 8, 40)',
+              'oled.show()',
+              'print("OLED updated (SDA=' + sda + ', SCL=' + scl + ')")'
+            );
+            break;
+
+          case 'oled_bar':
+            lines.push(
+              'oled.init(0x3C, ' + sda + ', ' + scl + ')',
+              '_raw = adc.read(' + inPin + ')',
+              '_w = (_raw * 112) // 4095',
+              'oled.clear()',
+              'oled.text(f"ADC ' + inPin + ': {_raw}", 4, 6)',
+              'oled.rect(4, 22, 120, 18, 1)',
+              'for _x in range(_w):',
+              '    for _y in range(25, 37):',
+              '        oled.pixel(8 + _x, _y, 1)',
+              'oled.show()',
+              'print("OLED bar updated from ADC ' + inPin + ':", _raw)'
+            );
+            break;
+
+          case 'i2c_bus_scan':
+            lines.push(
+              '_devs = i2c.scan(' + sda + ', ' + scl + ')',
+              'print("I2C (' + sda + ',' + scl + ') devices:", _devs)'
+            );
+            break;
+
+          case 'ext_pin_trigger':
+            lines.push(
+              'for _s in range(' + cnt + '):',
+              '    gpio.write(' + pin + ', 1)',
+              '    time.sleep_ms(80)',
+              '    gpio.write(' + pin + ', 0)',
+              '    print(f"Trigger pulse {_s + 1} on pin ' + pin + '")',
+              '    time.sleep_ms(220)'
+            );
+            break;
+
+          case 'fpga_poke_reg':
+            lines.push(
+              '_rb = fpga.poke(' + reg + ', ' + val + ')',
+              'print(f"FPGA poke reg ' + reg + ' val ' + val + ' -> {hex(_rb)} ({bin(_rb)})")'
+            );
+            break;
+
+          case 'fpga_bitmask':
+            lines.push(
+              '_m1 = fpga.set_bits(' + reg + ', ' + val + ')',
+              'print("FPGA set_bits ->", hex(_m1), bin(_m1))',
+              'time.sleep_ms(200)',
+              '_m2 = fpga.clear_bits(' + reg + ', ' + val + ')',
+              'print("FPGA clear_bits ->", hex(_m2), bin(_m2))'
+            );
+            break;
+
+          case 'fpga_seq_sweep':
+            lines.push(
+              'for _b in [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80]:',
+              '    _sr = fpga.poke(' + reg + ', _b)',
+              '    print(f"Seq reg ' + reg + ': {hex(_sr)} ({bin(_sr)})")',
+              '    time.sleep_ms(140)'
+            );
+            break;
+
+          case 'wifi_status_scan':
+            lines.push(
+              'print("AP IP:", wifi.ip(), "STA IP:", wifi.sta_ip(), "Clients:", wifi.clients())',
+              '_ssids = wifi.scan()',
+              'print("Wi-Fi SSIDs:", _ssids)'
+            );
+            break;
+
+          case 'wifi_connect_sta':
+            lines.push(
+              '_ok = wifi.connect("' + ssidVal + '", "' + passVal + '")',
+              'print("STA connected:", _ok, "STA IP:", wifi.sta_ip(), "AP IP:", wifi.ip())'
+            );
+            break;
+          case 'http_get_live':
+            lines.push(
+              '_get_url = "' + defaultGetUrl + '?temp=" + str(round(sensor.temp_c(), 1)) + "&reg' + reg + '=" + str(fpga.peek(' + reg + '))',
+              '_res = http.get(_get_url)',
+              'print("GET bytes:", len(_res), "Origin:", json.get(_res, "origin"))'
+            );
+            break;
+
+          case 'http_post_live':
+            lines.push(
+              '_post_body = "ip=" + wifi.sta_ip() + "&temp_c=" + str(round(sensor.temp_c(), 1)) + "&reg' + reg + '=" + str(fpga.peek(' + reg + '))',
+              '_pres = http.post("' + defaultPostUrl + '", _post_body)',
+              'print("POST bytes:", len(_pres), "Form:", json.get(_pres, "form"))'
+            );
+            break;
+            
+          case 'ir_atomberg_fan_cmd':
+            lines.push(
+              '_fan_frame = 0xE31C0013',
+              'print("IR Atomberg fan frame", hex(_fan_frame), "on pin ' + pin + '")',
+              'for _f in range(3):',
+              '    pwm.write(' + pin + ', 128, 38000)',
+              '    time.sleep_ms(12)',
+              '    pwm.write(' + pin + ', 0, 38000)',
+              '    time.sleep_ms(18)',
+              'gpio.write(' + pin + ', 0)',
+              'print("Atomberg IR command sent")'
+            );
+            break;
+
+          case 'ir_ac_cmd':
+            lines.push(
+              '_ac_cmd_byte = 0x98',
+              'print("IR AC frame", hex(_ac_cmd_byte), "on pin ' + pin + '")',
+              'for _a in range(3):',
+              '    pwm.write(' + pin + ', 128, 38000)',
+              '    time.sleep_ms(14)',
+              '    pwm.write(' + pin + ', 0, 38000)',
+              '    time.sleep_ms(22)',
+              'gpio.write(' + pin + ', 0)',
+              'fpga.poke(' + reg + ', _ac_cmd_byte)',
+              'print("AC IR command sent & logged to FPGA reg ' + reg + '")'
+            );
+            break;
+
+          default:
+            return renderSingleStepLines('gpio_blink', stepText, ctx);
+        }
+        return lines;
+      };
+
+      const buildSketchFromPrompt = (rawPrompt) => {
+        parsePromptOverrides(rawPrompt);
+        const ctx = {
+          pin: slotPinEl.value.trim() || '21',
+          inPin: slotInPinEl.value.trim() || '4',
+          auxPin: slotAuxPinEl.value.trim() || '5',
+          sda: slotSdaEl.value.trim() || '7',
+          scl: slotSclEl.value.trim() || '6',
+          reg: slotRegEl.value.trim() || '0',
+          val: slotValEl.value.trim() || '0xA5',
+          cnt: slotCntEl.value.trim() || '4'
+        };
+
+        const header = [
+          '# Maker Edge Agent Sketch',
+          '# Prompt: ' + (rawPrompt || lastSelectedIntent || 'blink led on out pin 21 4 times'),
+          'out_pin = ' + ctx.pin + '         # CHANGE THIS to output GPIO (LED/buzzer/relay/IR)',
+          'in_pin = ' + ctx.inPin + '           # CHANGE THIS to input GPIO (button/IR/PIR/ADC/echo)',
+          'aux_pin = ' + ctx.auxPin + '          # CHANGE THIS to auxiliary GPIO (ultrasonic trig)',
+          'sda_pin = ' + ctx.sda + '          # CHANGE THIS to I2C/OLED SDA GPIO',
+          'scl_pin = ' + ctx.scl + '          # CHANGE THIS to I2C/OLED SCL GPIO',
+          'fpga_reg = ' + ctx.reg + '         # CHANGE THIS to FPGA register (0..7)',
+          'val_byte = ' + ctx.val + '       # CHANGE THIS to byte value/mask/PWM duty',
+          'loops = ' + ctx.cnt + '           # CHANGE THIS to loop/sample count'
+        ];
+
+        const steps = splitChainedSteps(rawPrompt);
+        if (steps.length === 0) {
+          const fallbackIntent = lastSelectedIntent || 'gpio_blink';
+          return header.concat(renderSingleStepLines(fallbackIntent, INTENT_TRAINING_PROMPTS[fallbackIntent] || fallbackIntent, ctx)).join('\n');
+        }
+
+        let body = [];
+        steps.forEach((st, idx) => {
+          const stIntent = (idx === 0 && lastSelectedIntent && steps.length === 1)
+            ? lastSelectedIntent
+            : detectStepIntent(st);
+          body = body.concat(renderSingleStepLines(stIntent, st, ctx));
+        });
+
+        return header.concat(body).join('\n');
+      };
+
+      const applyAgentSketch = (andRun) => {
+        const promptText = agentPromptEl.value.trim();
+        const generated = buildSketchFromPrompt(promptText);
+        const stepCount = Math.max(1, splitChainedSteps(promptText).length);
+        agentStatusEl.textContent = 'Populated (' + stepCount + (stepCount > 1 ? ' chained steps)' : ' step)');
+        codeEl.value = generated;
+        renderEditor();
+        if (andRun) runPy();
+      };
+
+      catSelectIds.forEach((selId) => {
+        const sel = document.getElementById(selId);
+        sel.addEventListener('change', () => {
+          const chosen = sel.value;
+          if (!chosen) return;
+          catSelectIds.forEach((otherId) => {
+            if (otherId !== selId) document.getElementById(otherId).value = '';
+          });
+          lastSelectedIntent = chosen;
+          const trainingPrompt = INTENT_TRAINING_PROMPTS[chosen] || '';
+          if (trainingPrompt) {
+            agentPromptEl.value = trainingPrompt;
+            parsePromptOverrides(trainingPrompt);
+          }
+          applyAgentSketch(false);
+        });
+      });
+
+      document.getElementById('btn-agent-build').addEventListener('click', () => applyAgentSketch(false));
+      document.getElementById('btn-agent-run').addEventListener('click', () => applyAgentSketch(true));
+      agentPromptEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+          e.preventDefault();
+          applyAgentSketch(false);
+        }
+      });
 
       const escHtml = (s) => String(s)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 
-      const tokenRegex = /(#[^\n]*)|(f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*')|\b(def|return|if|elif|else|for|while|in|not|and|or|break|continue|pass|True|False|None)\b|\b(print|input|len|int|float|str|bool|list|dict|tuple|set|abs|round|sum|hex|bin|min|max|range)\b|\b(oled\.init|oled\.clear|oled\.text|oled\.pixel|oled\.rect|oled\.show|i2c\.scan|sensor\.temp_c|sensor\.read_pin|adc\.read|pwm\.write|fpga\.poke|fpga\.peek|fpga\.set_bits|fpga\.clear_bits|fpga\.write_regs|fpga\.sweep|gpio\.read|gpio\.write|wifi\.ip|wifi\.clients|wifi\.scan|ble\.init|ble\.connected|ble\.send|ble\.poll|time\.sleep|time\.sleep_ms|time\.ticks_ms|random\.randint|math\.sqrt|math\.sin|math\.cos)\b|\b(0x[0-9a-fA-F]+|0b[01]+|\d+(?:\.\d+)?)\b/g;
+      const tokenRegex = /(#[^\n]*)|(f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*')|\b(def|return|if|elif|else|for|while|in|not|and|or|break|continue|pass|True|False|None)\b|\b(print|input|len|int|float|str|bool|list|dict|tuple|set|abs|round|sum|hex|bin|min|max|range)\b|\b(oled\.init|oled\.clear|oled\.text|oled\.pixel|oled\.rect|oled\.show|i2c\.scan|sensor\.temp_c|adc\.read|pwm\.write|fpga\.poke|fpga\.peek|fpga\.set_bits|fpga\.clear_bits|fpga\.write_regs|fpga\.sweep|gpio\.read|gpio\.write|wifi\.ip|wifi\.sta_ip|wifi\.clients|wifi\.connect|wifi\.scan|http\.get|http\.post|json\.get|time\.sleep|time\.sleep_ms|time\.ticks_ms)\b|\b(0x[0-9a-fA-F]+|0b[01]+|\d+(?:\.\d+)?)\b/g;
 
       const highlightLine = (line) => {
         let out = '';
@@ -1120,9 +1865,9 @@ const char index_html[] PROGMEM = R"rawliteral(
       const renderNetStatus = (payload) => {
         const parts = String(payload || '').split('|');
         const ip = parts[0] || '--';
-        const cli = parts[1] || 'CLI:0';
-        const ble = parts[2] || 'BLE:OFF';
-        netEl.textContent = 'IP:' + ip + ' (' + cli + ') | ' + ble;
+        const sta = parts.find((p) => p.indexOf('STA:') === 0) || '';
+        const cli = parts.find((p) => p.indexOf('CLI:') === 0) || 'CLI:0';
+        netEl.textContent = 'IP:' + ip + (sta ? ' ' + sta : '') + ' (' + cli + ')';
       };
 
       const setReadyState = () => {
@@ -1199,66 +1944,28 @@ const char index_html[] PROGMEM = R"rawliteral(
       };
 
       const openHelpModal = () => {
-        modalTitle.textContent = 'Shrike-Fi Sketch Studio — Guide, API & Debugging';
+        modalTitle.textContent = 'Shrike-Fi Sketch Studio — Maker Agent, Guide & API';
         modalContent.innerHTML = [
           '<div class="help-sec">',
-          '  <h4>1. FPGA Register Strip &amp; Controls</h4>',
+          '  <h4>1. Real Wi-Fi STA &amp; Plain HTTP (<code>http://</code>)</h4>',
           '  <ul>',
-          '    <li><strong>0x00..0x07 Slots</strong>: Read-only/readback view of eight 8-bit registers over SPI. Hover any slot to inspect its 8-bit binary pattern; click it to select that register number in the Poke box.</li>',
-          '    <li><strong>Poke (Reg + Val)</strong>: Sends a single 8-bit write (<code>POKE::reg::val</code>) to the FPGA. Accepts decimal (<code>0..255</code>) or hex (<code>0x00..0xFF</code>). Useful for testing FPGA control/status bits interactively.</li>',
-          '    <li><strong>Read FPGA</strong>: Triggers an immediate snapshot of registers <code>0x00..0x07</code> and updates Wi-Fi/BLE status in the top bar.</li>',
-          '    <li><strong>Auto Poll</strong>: Toggles periodic polling every 600ms so you can watch FPGA registers change while a sketch runs.</li>',
+          '    <li>Call <code>wifi.connect(ssid, pass)</code> to join a router in AP+STA mode and read <code>wifi.sta_ip()</code>.</li>',
+          '    <li><code>http.get(url)</code> and <code>http.post(url, body)</code> support plain <code>http://</code> URLs (no TLS/HTTPS or 301 redirect following), and <code>json.get(body, key)</code> extracts top-level JSON fields.</li>',
           '  </ul>',
           '</div>',
           '<div class="help-sec">',
-          '  <h4>2. Sketch Studio Features</h4>',
-          '  <ul>',
-          '    <li><strong>Multi-Sketch Tabs &amp; LittleFS</strong>: Use <span class="kbd-pill">+ Sketch</span> to open tabs, <strong>Save</strong> (<span class="kbd-pill">Ctrl+S</span>) to store <code>.py</code> sketches on LittleFS flash, <strong>Load FS</strong> to browse saved sketches, and <strong>Export Sketch</strong> to download a <code>.py</code> file.</li>',
-          '    <li><strong>Sketch Library</strong>: Pick pin-aware templates for GPIO, soft/hardware PWM, ADC, I2C scan, OLED graphics, FPGA bitmasks, and Wi-Fi/BLE. Always check <code># CHANGE THIS</code> pin comments first.</li>',
-          '    <li><strong>Live Lint &amp; Symbol Bar</strong>: Checks 4-space indentation, colons, quotes, and brackets as you type. Use the symbol bar for quick indentation, brackets, and quotes.</li>',
-          '    <li><strong>Console, Stdin &amp; Variables</strong>: Prints sketch output in real time, supports interactive <code>input()</code> prompts, and shows top-level variable values after a run.</li>',
-          '  </ul>',
-          '</div>',
-          '<div class="help-sec">',
-          '  <h4>3. How to Build, Run &amp; Debug Sketches</h4>',
-          '  <ul>',
-          '    <li><strong>Build / Configure</strong>: Choose a sketch, set explicit pin numbers (e.g., <code>sda_pin = 7</code>, <code>scl_pin = 6</code>, <code>led_pin = 21</code>), and verify the lint bar shows <code>Lint: OK</code>.</li>',
-          '    <li><strong>Run &amp; Stop</strong>: Click <strong>Run Sketch</strong> (<span class="kbd-pill">Ctrl+Enter</span>) to execute on Core 1 over WebSocket. Click <strong>Stop</strong> to interrupt loops or sleeps cleanly.</li>',
-          '    <li><strong>Debug Errors</strong>: Runtime errors print <code>Line N: ...</code> in red and highlight line <code>N</code> in the editor. Check <strong>VARIABLES</strong> for final state, verify physical pin wiring and pull-ups (<code>gpio.read(pin, 1)</code> for active-low buttons), and use <code>print(f"...")</code> or <code>hex(...)</code> / <code>bin(...)</code> to trace values.</li>',
-          '  </ul>',
-          '</div>',
-          '<div class="help-sec">',
-          '  <h4>4. Supported Python Language &amp; Built-ins</h4>',
-          '  <ul>',
-          '    <li><strong>Control Flow &amp; Functions</strong>: <code>if</code> / <code>elif</code> / <code>else</code>, <code>for ... in range(...)</code> / sequences / dicts, <code>while</code>, <code>break</code>, <code>continue</code>, <code>pass</code>, <code>def fn(a, b):</code>, and <code>return</code>.</li>',
-          '    <li><strong>Operators &amp; Strings</strong>: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>//</code>, <code>%</code>, <code>**</code>, bitwise <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;</code>, <code>~</code>, <code>+=</code>/<code>-=</code>/<code>*=</code>/<code>/=</code>/<code>&amp;=</code>/<code>|=</code>/<code>^=</code>, <code>in</code>, <code>and</code>/<code>or</code>/<code>not</code>, f-strings <code>f"...{expr}..."</code>, <code>.upper()</code>, <code>.lower()</code>, <code>.strip()</code>, <code>.split()</code>, <code>.replace()</code>, <code>.startswith()</code>, <code>.endswith()</code>.</li>',
-          '    <li><strong>Collections &amp; Built-ins</strong>: lists (<code>.append()</code>, <code>.pop()</code>, <code>.insert()</code>, <code>.clear()</code>), dicts, sets, <code>print()</code>, <code>input()</code>, <code>len()</code>, <code>int()</code>, <code>float()</code>, <code>str()</code>, <code>bool()</code>, <code>abs()</code>, <code>round()</code>, <code>sum()</code>, <code>hex()</code>, <code>bin()</code>, <code>min()</code>, <code>max()</code>, <code>range()</code>.</li>',
-          '  </ul>',
-          '</div>',
-          '<div class="help-sec">',
-          '  <h4>5. Shrike-Fi Hardware &amp; Wireless API Reference</h4>',
+          '  <h4>2. Supported Python &amp; Shrike-Fi API Reference</h4>',
           '  <table class="api-table">',
           '    <thead><tr><th>Call</th><th>Description</th></tr></thead>',
           '    <tbody>',
-          '      <tr><td><code>gpio.read(pin, pullup=0)</code></td><td>Read digital GPIO (<code>0</code>/<code>1</code>). Set <code>pullup=1</code> for internal pull-up.</td></tr>',
-          '      <tr><td><code>gpio.write(pin, val)</code></td><td>Set GPIO output <code>HIGH</code> (<code>1</code>) or <code>LOW</code> (<code>0</code>).</td></tr>',
-          '      <tr><td><code>pwm.write(pin, duty, freq=1000)</code></td><td>Hardware LEDC PWM output with 8-bit duty (<code>0..255</code>) and frequency in Hz.</td></tr>',
-          '      <tr><td><code>adc.read(pin)</code></td><td>Read raw analog input value from an ADC-capable pin.</td></tr>',
-          '      <tr><td><code>i2c.scan(sda, scl)</code></td><td>Scan I2C bus on explicit <code>sda</code>/<code>scl</code> pins and return found decimal addresses.</td></tr>',
-          '      <tr><td><code>oled.init(addr, sda, scl)</code></td><td>Initialize I2C OLED (e.g. <code>0x3C</code>) with explicit <code>sda</code> and <code>scl</code> GPIOs.</td></tr>',
-          '      <tr><td><code>oled.clear()</code> / <code>oled.show()</code></td><td>Clear local 128x64 buffer / flush buffer to OLED screen.</td></tr>',
-          '      <tr><td><code>oled.text(txt, x, y)</code></td><td>Draw text at pixel coordinates <code>(x, y)</code>.</td></tr>',
-          '      <tr><td><code>oled.pixel(x, y, on=1)</code> / <code>oled.rect(x, y, w, h, on=1)</code></td><td>Draw a single pixel or rectangular outline on the OLED buffer.</td></tr>',
-          '      <tr><td><code>sensor.temp_c()</code> / <code>sensor.read_pin(pin, pullup=0)</code></td><td>Read ESP32-S3 internal temperature (°C) or read a digital sensor pin.</td></tr>',
-          '      <tr><td><code>fpga.poke(reg, val)</code> / <code>fpga.peek(reg)</code></td><td>Write or read an 8-bit FPGA register (<code>0..15</code>) over SPI.</td></tr>',
-          '      <tr><td><code>fpga.set_bits(reg, mask)</code> / <code>fpga.clear_bits(reg, mask)</code></td><td>Set or clear bitmask bits in an FPGA register without losing other bits.</td></tr>',
-          '      <tr><td><code>fpga.write_regs(list, start_reg=0)</code> / <code>fpga.sweep()</code></td><td>Write a list of bytes to consecutive FPGA registers or sweep registers <code>0..7</code>.</td></tr>',
-          '      <tr><td><code>wifi.ip()</code> / <code>wifi.clients()</code> / <code>wifi.scan()</code></td><td>Get SoftAP IP string, connected client count, or scan nearby Wi-Fi SSIDs.</td></tr>',
-          '      <tr><td><code>ble.init(name)</code> / <code>ble.connected()</code></td><td>Initialize BLE UART peripheral (when enabled in sketch) and check connection state.</td></tr>',
-          '      <tr><td><code>ble.send(msg)</code> / <code>ble.poll()</code></td><td>Transmit a BLE string or poll incoming BLE RX data.</td></tr>',
-          '      <tr><td><code>time.sleep(s)</code> / <code>time.sleep_ms(ms)</code> / <code>time.ticks_ms()</code></td><td>Interruptible delays (seconds or ms) and millisecond uptime clock.</td></tr>',
-          '      <tr><td><code>random.randint(lo, hi)</code></td><td>Return a random integer between <code>lo</code> and <code>hi</code> inclusive.</td></tr>',
-          '      <tr><td><code>math.sqrt(x)</code> / <code>math.sin(x)</code> / <code>math.cos(x)</code></td><td>Square root and trigonometric math functions (radians).</td></tr>',
+          '      <tr><td><code>gpio.read(pin, pullup=0)</code> / <code>gpio.write(pin, val)</code></td><td>Read digital GPIO or write <code>0</code>/<code>1</code>.</td></tr>',
+          '      <tr><td><code>pwm.write(pin, duty, freq=1000)</code> / <code>adc.read(pin)</code></td><td>LEDC PWM (0..255 duty, Hz) or read analog ADC pin.</td></tr>',
+          '      <tr><td><code>i2c.scan(sda, scl)</code> / <code>oled.init(addr, sda, scl)</code></td><td>Scan I2C bus or initialize OLED on explicit SDA/SCL pins.</td></tr>',
+          '      <tr><td><code>oled.clear()</code> / <code>oled.text(t, x, y)</code> / <code>oled.show()</code></td><td>Clear buffer, draw text/pixels/rects, flush to OLED.</td></tr>',
+          '      <tr><td><code>fpga.poke(r, v)</code> / <code>fpga.peek(r)</code> / <code>fpga.sweep()</code></td><td>Write/read 8-bit FPGA registers or sweep 0..7 over SPI.</td></tr>',
+          '      <tr><td><code>wifi.connect(s, p)</code> / <code>wifi.sta_ip()</code> / <code>wifi.scan()</code></td><td>Connect STA to Wi-Fi, get STA IP, or scan SSIDs.</td></tr>',
+          '      <tr><td><code>http.get(u)</code> / <code>http.post(u, b)</code> / <code>json.get(j, k)</code></td><td>Plain HTTP GET/POST and top-level JSON key lookup.</td></tr>',
+          '      <tr><td><code>sensor.temp_c()</code> / <code>time.sleep_ms(ms)</code> / <code>time.ticks_ms()</code></td><td>Internal chip temp (°C), interruptible delays, and ms clock.</td></tr>',
           '    </tbody>',
           '  </table>',
           '</div>'
