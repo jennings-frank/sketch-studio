@@ -45,7 +45,7 @@ static bool oledReady = false;
 
 static bool wifiConnectSta(const String& ssid, const String& pass, unsigned long timeoutMs) {
   if (!ssid.length()) return false;
-  if 
+ 
   WiFi.mode(WIFI_AP_STA);
   WiFi.begin(ssid.c_str(), pass.c_str());
   unsigned long t0 = millis();
