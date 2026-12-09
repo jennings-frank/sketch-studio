@@ -187,8 +187,27 @@ static String jsonGet(const String& body, const String& key) {
     while (e < n && !(body[e] == '"' && body[e - 1] != '\\')) e++;
     return body.substring(i + 1, e);
   }
-  int e = i;
-  while (e < n && body[e] != ',' && body[e] != '}' && body[e] != ']') e++;
+  int e = i, braceDepth = 0, brackDepth = 0;
+  bool inStr = false;
+  while (e < n) {
+    char ch = body[e];
+    if (ch == '"' && (e == i || body[e - 1] != '\\')) {
+      inStr = !inStr;
+    } else if (!inStr) {
+      if (ch == '{') braceDepth++;
+      else if (ch == '}') {
+        if (braceDepth > 0) braceDepth--;
+        else break;
+      } else if (ch == '[') brackDepth++;
+      else if (ch == ']') {
+        if (brackDepth > 0) brackDepth--;
+        else break;
+      } else if (ch == ',' && braceDepth == 0 && brackDepth == 0) {
+        break;
+      }
+    }
+    e++;
+  }
   String v = body.substring(i, e);
   v.trim();
   return v;
