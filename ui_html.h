@@ -1,331 +1,443 @@
 #pragma once
 #include <pgmspace.h>
+#include <ESPAsyncWebServer.h>
+
+// =====================================================================
+//  SHRIKE-FI SKETCH STUDIO  --  fully self-contained UI (no internet)
+//  - Icons: inline SVG sprite (Lucide-style, MIT-compatible shapes)
+//  - Fonts: native system font stacks (Inter / SF / Segoe / Roboto and
+//           JetBrains / Cascadia / SF Mono / Menlo / Consolas), zero bytes
+//  - Served by uiAttach(server) at the bottom of this file
+// =====================================================================
 
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0f14">
   <title>SHRIKE-FI SKETCH STUDIO // Maker Edge Agent</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2358a6ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3'/%3E%3C/svg%3E">
   <style>
     :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --panel2: #21262d;
-      --border: #30363d;
+      --bg: #0b0f14;
+      --bg-elev: #0f141b;
+      --panel: #141a22;
+      --panel2: #1b222c;
+      --panel3: #232c38;
+      --border: #28313d;
+      --border-strong: #3a4656;
       --fg: #e6edf3;
-      --muted: #8b949e;
+      --fg-dim: #b4bfcb;
+      --muted: #8793a1;
       --accent: #58a6ff;
+      --accent-strong: #388bfd;
       --accent2: #3fb950;
-      --line-hl: rgba(88, 166, 255, 0.08);
-      --err-bg: rgba(248, 81, 73, 0.24);
+      --warn: #d29922;
+      --danger: #f85149;
+      --line-hl: rgba(88, 166, 255, 0.07);
+      --err-bg: rgba(248, 81, 73, 0.22);
       --kw: #ff7b72;
       --bi: #79c0ff;
       --hw: #d2a8ff;
       --str: #a5d6ff;
       --num: #79c0ff;
-      --com: #8b949e;
-      --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      --font-code: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --com: #7d8896;
+      --radius: 8px;
+      --radius-sm: 6px;
+      --shadow-1: 0 1px 2px rgba(0,0,0,.35);
+      --shadow-2: 0 6px 18px rgba(0,0,0,.45);
+      --ring: 0 0 0 3px rgba(88,166,255,.28);
+      --font-ui: Inter, "Inter var", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-code: "JetBrains Mono", "Cascadia Code", "Cascadia Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
     }
     * { box-sizing: border-box; }
+    html { color-scheme: dark; }
     body {
       margin: 0; height: 100dvh;
-      background: var(--bg); color: var(--fg);
+      background:
+        radial-gradient(1200px 400px at 10% -10%, rgba(88,166,255,.07), transparent 60%),
+        var(--bg);
+      color: var(--fg);
       font-family: var(--font-ui);
-      font-size: 12px;
+      font-size: 12.5px;
+      line-height: 1.4;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       text-rendering: optimizeLegibility;
       display: flex; flex-direction: column; overflow: hidden;
     }
-    #toolbar {
-      flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 6px 10px; display: flex; justify-content: space-between;
-      align-items: center; gap: 6px; flex-wrap: wrap;
+    ::selection { background: rgba(88,166,255,.35); }
+    * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background: #4b5a6e; background-clip: padding-box; border: 2px solid transparent; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-corner { background: transparent; }
+
+    .ic {
+      width: 14px; height: 14px; flex: none;
+      stroke: currentColor; fill: none; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round;
+      vertical-align: -2px;
     }
+    .ic-lg { width: 18px; height: 18px; }
+
+    #toolbar {
+      flex-shrink: 0;
+      background: linear-gradient(180deg, var(--panel) 0%, var(--bg-elev) 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px; display: flex; justify-content: space-between;
+      align-items: center; gap: 8px; flex-wrap: wrap;
+      box-shadow: var(--shadow-1);
+    }
+    .tb-left { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
     .brand {
-      display: flex; align-items: center; gap: 7px;
-      font-size: 14px; font-weight: 800; letter-spacing: 0.04em; color: #f0f6fc;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13.5px; font-weight: 800; letter-spacing: 0.08em; color: #f0f6fc;
+      padding-right: 4px;
+    }
+    .brand-logo {
+      width: 26px; height: 26px; border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #fff;
+      background: linear-gradient(135deg, #388bfd 0%, #8957e5 100%);
+      box-shadow: 0 2px 8px rgba(56,139,253,.35), inset 0 1px 0 rgba(255,255,255,.25);
     }
     .badge {
       font-family: var(--font-code);
-      font-size: 10px; padding: 2px 7px; border-radius: 999px;
-      background: var(--panel2); color: var(--accent); border: 1px solid var(--border); font-weight: 800;
+      font-size: 9.5px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(88,166,255,.1); color: var(--accent);
+      border: 1px solid rgba(88,166,255,.35); font-weight: 700; letter-spacing: .06em;
     }
     .btn {
       font-family: var(--font-ui);
+      display: inline-flex; align-items: center; gap: 6px;
       background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 4px 9px;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.01em; cursor: pointer;
+      border-radius: var(--radius-sm); padding: 5px 10px;
+      font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; cursor: pointer;
+      line-height: 1.2; white-space: nowrap;
+      transition: background .15s, border-color .15s, transform .05s, box-shadow .15s;
+      box-shadow: var(--shadow-1);
     }
-    .btn:hover { border-color: #58a6ff; background: #262c36; }
-    .btn.active-tog { border-color: #3fb950; color: #3fb950; }
-    .btn-run { background: #238636; color: #ffffff; border-color: #2ea043; font-weight: 800; }
-    .btn-run:hover { background: #2ea043; }
-    .btn-agent { background: #1f6feb; color: #ffffff; border-color: #388bfd; font-weight: 800; }
-    .btn-agent:hover { background: #388bfd; }
-    .btn-stop { background: #da3633; color: #ffffff; border-color: #f85149; font-weight: 800; }
-    .btn-stop:hover { background: #f85149; }
+    .btn:hover { border-color: var(--border-strong); background: var(--panel3); }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible, select:focus-visible, input:focus-visible, .tab:focus-visible, .sym-btn:focus-visible {
+      outline: none; box-shadow: var(--ring); border-color: var(--accent);
+    }
+    .btn.active-tog { border-color: var(--accent2); color: var(--accent2); background: rgba(63,185,80,.1); }
+    .btn-run { background: linear-gradient(180deg, #2ea043, #238636); color: #fff; border-color: #2ea043; font-weight: 700; }
+    .btn-run:hover { background: linear-gradient(180deg, #3fb950, #2ea043); border-color: #3fb950; }
+    .btn-agent { background: linear-gradient(180deg, #388bfd, #1f6feb); color: #fff; border-color: #388bfd; font-weight: 700; }
+    .btn-agent:hover { background: linear-gradient(180deg, #58a6ff, #388bfd); border-color: #58a6ff; }
+    .btn-stop { background: linear-gradient(180deg, #e5484d, #da3633); color: #fff; border-color: #f85149; font-weight: 700; }
+    .btn-stop:hover { background: linear-gradient(180deg, #f85149, #e5484d); }
     select {
       font-family: var(--font-ui);
-      background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 4px 7px; font-size: 11px; font-weight: 700;
-      max-width: 290px;
+      background: var(--bg-elev); color: var(--fg); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 5px 8px; font-size: 11.5px; font-weight: 600;
+      max-width: 290px; cursor: pointer;
     }
+    select:hover { border-color: var(--border-strong); }
+
+    .status-cluster {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      font-size: 11px; color: var(--muted); font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--bg-elev); border: 1px solid var(--border);
+    }
+    .status-pill .ic { width: 12px; height: 12px; }
+    #ws-status { font-weight: 700; letter-spacing: .04em; }
+
     #tabbar {
-      flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 3px 10px; display: flex; align-items: center; gap: 4px; overflow-x: auto;
+      flex-shrink: 0; background: var(--bg-elev); border-bottom: 1px solid var(--border);
+      padding: 5px 12px 0; display: flex; align-items: flex-end; gap: 3px; overflow-x: auto;
     }
     .tab {
       font-family: var(--font-code);
-      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
-      border-radius: 5px 5px 0 0; padding: 3px 9px; font-size: 11px; font-weight: 700;
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 5px 12px; font-size: 11px; font-weight: 600;
       cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      transition: color .15s, background .15s;
     }
-    .tab.active { background: var(--panel2); color: #f0f6fc; border-bottom-color: var(--panel2); font-weight: 800; }
-    .tab-x { color: var(--muted); font-weight: 800; }
-    .tab-x:hover { color: #f85149; }
+    .tab:hover { color: var(--fg); background: rgba(255,255,255,.03); }
+    .tab.active {
+      background: var(--bg); color: #f0f6fc; font-weight: 700;
+      border-color: var(--border); box-shadow: inset 0 2px 0 var(--accent);
+    }
+    .tab-x { color: var(--muted); font-weight: 700; padding: 0 2px; border-radius: 4px; }
+    .tab-x:hover { color: var(--danger); background: rgba(248,81,73,.12); }
 
     #agent-bar {
-      flex-shrink: 0; background: #121822; border-bottom: 1px solid var(--border);
-      padding: 6px 10px; display: flex; flex-direction: column; gap: 5px;
+      flex-shrink: 0; background: linear-gradient(180deg, #101722, #0e141d); border-bottom: 1px solid var(--border);
+      padding: 8px 12px; display: flex; flex-direction: column; gap: 7px;
     }
-    .agent-top {
-      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-    }
+    .agent-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .agent-tag {
+      display: inline-flex; align-items: center; gap: 5px;
       font-family: var(--font-ui);
-      font-size: 10px; font-weight: 800; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 4px;
-      background: rgba(88, 166, 255, 0.14); color: var(--accent); border: 1px solid rgba(88, 166, 255, 0.35);
+      font-size: 10px; font-weight: 800; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 5px;
+      background: rgba(88,166,255,.12); color: var(--accent); border: 1px solid rgba(88,166,255,.35);
     }
+    .agent-tag .ic { width: 12px; height: 12px; }
     #agent-prompt {
       flex: 1; min-width: 220px; background: var(--bg); color: var(--fg);
-      border: 1px solid var(--border); border-radius: 5px; padding: 5px 9px;
-      font-family: var(--font-ui); font-size: 11.5px; font-weight: 600; outline: none;
+      border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px;
+      font-family: var(--font-ui); font-size: 12px; font-weight: 500; outline: none;
+      transition: border-color .15s, box-shadow .15s;
     }
-    #agent-prompt:focus { border-color: var(--accent); }
-    .intent-cats-row {
-      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-    }
+    #agent-prompt::placeholder { color: #5f6b7a; }
+    #agent-prompt:focus { border-color: var(--accent); box-shadow: var(--ring); }
+    .intent-cats-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .cat-select {
       background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 3px 6px; font-family: var(--font-ui); font-size: 10.5px;
-      font-weight: 700; max-width: 225px;
+      border-radius: var(--radius-sm); padding: 4px 7px; font-family: var(--font-ui); font-size: 10.5px;
+      font-weight: 600; max-width: 225px;
     }
     .cat-select:focus { border-color: var(--accent); outline: none; }
     .agent-slots {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: var(--muted); font-weight: 700;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10px; color: var(--muted);
+      font-weight: 700; letter-spacing: .05em;
     }
-    .slot-item {
-      display: inline-flex; align-items: center; gap: 3px;
-    }
+    .slot-item { display: inline-flex; align-items: center; gap: 4px; }
     .slot-item input {
       width: 58px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 4px; padding: 2px 5px; font-family: var(--font-code); font-size: 10.5px; font-weight: 600;
+      border-radius: 5px; padding: 3px 6px; font-family: var(--font-code); font-size: 11px; font-weight: 500;
+      font-variant-numeric: tabular-nums;
     }
-    #agent-status {
-      font-family: var(--font-ui);
-      font-size: 10.5px; color: var(--accent); font-weight: 700;
-    }
+    #agent-status { font-family: var(--font-ui); font-size: 10.5px; color: var(--accent); font-weight: 600; }
 
     #workspace {
-      flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px;
+      flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 10px;
     }
     #editor-card {
       height: 52%; min-height: 110px; display: flex; flex-direction: column;
-      background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow-2);
     }
     #split-resizer {
-      flex-shrink: 0; height: 8px; cursor: row-resize;
+      flex-shrink: 0; height: 9px; cursor: row-resize;
       display: flex; align-items: center; justify-content: center;
       background: transparent; touch-action: none; user-select: none;
     }
     #split-resizer::before {
       content: ""; width: 56px; height: 3px; border-radius: 999px;
-      background: var(--border); transition: background 0.15s;
+      background: var(--border-strong); transition: background .15s, width .15s;
     }
-    #split-resizer:hover::before, #split-resizer.dragging::before {
-      background: var(--accent);
-    }
+    #split-resizer:hover::before, #split-resizer.dragging::before { background: var(--accent); width: 80px; }
 
     #subbar {
       flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 3px 10px; font-size: 11px; color: var(--muted); font-weight: 700;
+      padding: 5px 12px; font-size: 11px; color: var(--muted); font-weight: 600;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
-    .subbar-right {
-      display: flex; align-items: center; gap: 8px;
+    #active-file-label {
+      display: inline-flex; align-items: center; gap: 6px; color: var(--fg-dim);
+      font-family: var(--font-code); font-weight: 600;
     }
+    .subbar-right { display: flex; align-items: center; gap: 10px; }
+    #cursor-info { font-family: var(--font-code); font-variant-numeric: tabular-nums; font-size: 10.5px; }
     #symbar {
-      flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 3px 8px; display: flex; gap: 4px; overflow-x: auto; align-items: center;
+      flex-shrink: 0; background: var(--bg-elev); border-bottom: 1px solid var(--border);
+      padding: 4px 10px; display: flex; gap: 5px; overflow-x: auto; align-items: center;
     }
     .sym-btn {
-      background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 4px; padding: 2px 7px; font-family: var(--font-code); font-size: 11px; font-weight: 700; cursor: pointer;
+      background: var(--panel2); color: var(--fg-dim); border: 1px solid var(--border);
+      border-radius: 5px; padding: 2px 8px; font-family: var(--font-code); font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: border-color .15s, color .15s, background .15s; white-space: nowrap;
     }
-    .sym-btn:hover { border-color: #58a6ff; }
+    .sym-btn:hover { border-color: var(--accent); color: #fff; background: var(--panel3); }
 
-    #editor-pane {
-      flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden;
-    }
+    #editor-pane { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
     #gutter {
-      width: 48px; background: var(--panel); color: #6e7681;
-      border-right: 1px solid var(--border); padding: 10px 6px 10px 2px;
-      text-align: right; font-family: var(--font-code); font-size: 13.5px; font-weight: 500; line-height: 1.56;
-      overflow: hidden; white-space: pre; user-select: none;
+      width: 50px; background: var(--bg-elev); color: #566273;
+      border-right: 1px solid var(--border); padding: 10px 8px 10px 2px;
+      text-align: right; font-family: var(--font-code); font-size: 13px; font-weight: 400; line-height: 1.6;
+      overflow: hidden; white-space: pre; user-select: none; font-variant-numeric: tabular-nums;
     }
     #code-stack { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
     #py-highlight, #py-code {
       position: absolute; inset: 0; margin: 0; padding: 10px 14px;
       font-family: var(--font-code);
-      font-size: 13.5px; font-weight: 500; line-height: 1.56; letter-spacing: 0.01em;
-      font-variant-ligatures: contextual;
+      font-size: 13px; font-weight: 400; line-height: 1.6; letter-spacing: 0;
+      font-variant-ligatures: none;
       white-space: pre; overflow: auto; border: none; outline: none;
       tab-size: 4; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
     }
-    #py-highlight {
-      color: var(--fg); pointer-events: none; z-index: 1;
-      background: var(--bg);
-    }
+    #py-highlight { color: var(--fg); pointer-events: none; z-index: 1; background: var(--bg); }
     #py-code {
       background: transparent; color: transparent; caret-color: var(--accent);
       resize: none; z-index: 2; user-select: text;
     }
-    .line-box { display: inline-block; width: 100%; min-height: 1.56em; }
+    .line-box { display: inline-block; width: 100%; min-height: 1.6em; }
     .cur-line { background: var(--line-hl); }
-    .lint-line { background: rgba(210, 153, 34, 0.16); outline: 1px solid #d29922; }
-    .err-line { background: var(--err-bg); outline: 1px solid #f85149; }
+    .lint-line { background: rgba(210, 153, 34, 0.14); box-shadow: inset 2px 0 0 var(--warn); }
+    .err-line { background: var(--err-bg); box-shadow: inset 2px 0 0 var(--danger); }
 
-    .tok-kw  { color: var(--kw); font-weight: 600; }
-    .tok-bi  { color: var(--bi); font-weight: 600; }
-    .tok-hw  { color: var(--hw); font-weight: 600; }
-    .tok-str { color: var(--str); font-weight: 500; }
-    .tok-num { color: var(--num); font-weight: 600; }
-    .tok-com { color: var(--com); font-weight: 500; font-style: italic; }
+    .tok-kw  { color: var(--kw); }
+    .tok-bi  { color: var(--bi); }
+    .tok-hw  { color: var(--hw); }
+    .tok-str { color: var(--str); }
+    .tok-num { color: var(--num); }
+    .tok-com { color: var(--com); font-style: italic; }
 
     #lint-bar {
       flex-shrink: 0; background: var(--panel); border-top: 1px solid var(--border);
-      padding: 4px 10px; font-family: var(--font-ui); font-size: 11px; font-weight: 700; color: #3fb950;
+      padding: 4px 12px; font-family: var(--font-ui); font-size: 11px; font-weight: 600; color: var(--accent2);
       max-height: 54px; overflow-y: auto; white-space: pre-wrap;
     }
-    #lint-bar.has-issues { background: rgba(210, 153, 34, 0.12); color: #e3b341; border-top-color: #d29922; }
+    #lint-bar.has-issues { background: rgba(210, 153, 34, 0.1); color: #e3b341; border-top-color: var(--warn); }
 
-    #lower-pane {
-      flex: 1; min-height: 110px; display: flex; flex-direction: column; gap: 6px; overflow: hidden;
-    }
+    #lower-pane { flex: 1; min-height: 110px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
     #fpga-strip {
       flex-shrink: 0; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 700;
+      border-radius: var(--radius); padding: 7px 12px; font-size: 11px; font-weight: 600;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      box-shadow: var(--shadow-1);
     }
     .reg-grid { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .reg-grid strong { display: inline-flex; align-items: center; gap: 5px; letter-spacing: .06em; }
     .reg-chip {
       font-family: var(--font-code);
-      background: var(--panel2); border: 1px solid var(--border);
-      border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 600;
-      cursor: pointer;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 500;
+      cursor: pointer; font-variant-numeric: tabular-nums;
+      transition: border-color .15s, color .15s;
     }
-    .reg-chip:hover { border-color: var(--accent); }
-    .poke-mini {
-      display: inline-flex; align-items: center; gap: 4px;
-    }
+    .reg-chip:hover { border-color: var(--accent); color: #fff; }
+    .poke-mini { display: inline-flex; align-items: center; gap: 5px; }
     .poke-mini input {
-      width: 58px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 4px; padding: 2px 5px; font-family: var(--font-code); font-size: 11px; font-weight: 600;
+      width: 62px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+      border-radius: 5px; padding: 3px 6px; font-family: var(--font-code); font-size: 11px; font-weight: 500;
+    }
+    .fpga-help-line {
+      width: 100%; font-size: 10.5px; color: var(--muted); font-weight: 400;
+      margin-top: 2px; line-height: 1.5;
+    }
+    .fpga-help-line code, #modal-content code {
+      font-family: var(--font-code); font-size: 10.5px; color: var(--hw);
+      background: rgba(210,168,255,.08); padding: 1px 5px; border-radius: 4px;
     }
 
-    #bottom-split {
-      flex: 1; min-height: 90px; display: flex; gap: 6px; overflow: hidden;
-    }
+    #bottom-split { flex: 1; min-height: 90px; display: flex; gap: 8px; overflow: hidden; }
     #console-card {
       flex: 1.6; min-width: 0; display: flex; flex-direction: column;
-      background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow-1);
     }
     #vars-card {
       flex: 0.85; min-width: 170px; max-width: 340px; display: flex; flex-direction: column;
-      background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow-1);
     }
     .pane-hdr {
       flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 4px 10px; font-family: var(--font-ui); font-size: 11px; font-weight: 800; letter-spacing: 0.02em;
+      padding: 5px 12px; font-family: var(--font-ui); font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em;
+      color: var(--fg-dim);
       display: flex; justify-content: space-between; align-items: center; gap: 6px;
     }
-    .pane-hdr-actions {
-      display: flex; align-items: center; gap: 6px;
-    }
+    .pane-hdr > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+    .pane-hdr-actions { display: flex; align-items: center; gap: 8px; }
+    #run-state { font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
     #py-out, #vars-body {
-      flex: 1; min-height: 0; overflow-y: auto; padding: 8px 11px;
-      font-family: var(--font-code); font-size: 12.5px; font-weight: 500; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+      flex: 1; min-height: 0; overflow-y: auto; padding: 9px 12px;
+      font-family: var(--font-code); font-size: 12.5px; font-weight: 400; line-height: 1.55;
+      white-space: pre-wrap; word-break: break-word;
       -webkit-font-smoothing: antialiased;
     }
+    #vars-body { color: var(--fg-dim); font-size: 12px; }
     #input-row {
       display: none; align-items: center; gap: 6px;
-      border-top: 1px solid var(--border); padding: 5px 8px; background: var(--panel);
+      border-top: 1px solid var(--border); padding: 6px 10px; background: var(--panel);
     }
     #py-stdin {
       flex: 1; background: var(--bg); color: var(--fg);
-      border: 1px solid var(--border); border-radius: 5px;
-      padding: 4px 8px; font-family: var(--font-code); font-size: 12px; font-weight: 500; outline: none;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 5px 9px; font-family: var(--font-code); font-size: 12px; font-weight: 400; outline: none;
     }
+    #py-stdin:focus { border-color: var(--accent); box-shadow: var(--ring); }
 
     #modal-bg {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; position: fixed; inset: 0; background: rgba(5,8,12,0.72);
+      -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
       z-index: 500; justify-content: center; align-items: center; padding: 12px;
     }
     #modal-box {
-      background: var(--panel); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 8px; max-width: 680px; width: 100%; padding: 14px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.65); max-height: 85dvh; overflow-y: auto;
+      background: var(--panel); color: var(--fg); border: 1px solid var(--border-strong);
+      border-radius: 12px; max-width: 700px; width: 100%; padding: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65); max-height: 85dvh; overflow-y: auto;
       font-family: var(--font-ui);
     }
-    .fpga-help-line {
-      width: 100%; font-size: 10.5px; color: var(--muted); font-weight: 500;
-      margin-top: 2px; line-height: 1.4;
-    }
+    #modal-title { font-size: 14px; font-weight: 800; letter-spacing: .02em; display: inline-flex; align-items: center; gap: 8px; }
     .help-sec {
-      border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 14px;
       margin-bottom: 10px; background: var(--bg);
     }
-    .help-sec h4 {
-      margin: 0 0 6px 0; font-size: 12px; color: var(--accent); font-weight: 800;
-    }
-    .help-sec ul {
-      margin: 4px 0 0 0; padding-left: 18px;
-    }
-    .help-sec li {
-      margin-bottom: 4px; color: var(--fg);
-    }
-    .api-table {
-      width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px;
-    }
-    .api-table th, .api-table td {
-      border: 1px solid var(--border); padding: 5px 7px; text-align: left; vertical-align: top;
-    }
-    .api-table th {
-      background: var(--panel2); color: var(--accent); font-weight: 800;
-    }
-    .api-table code {
-      font-family: var(--font-code); color: #d2a8ff; font-weight: 600;
+    .help-sec h4 { margin: 0 0 6px 0; font-size: 12px; color: var(--accent); font-weight: 800; letter-spacing: .02em; }
+    .help-sec ul { margin: 4px 0 0 0; padding-left: 18px; }
+    .help-sec li { margin-bottom: 4px; color: var(--fg-dim); line-height: 1.5; }
+    .api-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
+    .api-table th, .api-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+    .api-table th { background: var(--panel2); color: var(--accent); font-weight: 800; }
+    .api-table code { font-family: var(--font-code); color: var(--hw); font-weight: 500; }
+
+    @media (max-width: 720px) {
+      .btn span.lbl { display: none; }
+      #bottom-split { flex-direction: column; }
+      #vars-card { max-width: none; min-width: 0; flex: 0.7; }
     }
   </style>
 </head>
 <body>
+  <!-- Inline SVG icon sprite (Lucide-style, stroke = currentColor) -->
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+      <symbol id="i-square" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></symbol>
+      <symbol id="i-variable" viewBox="0 0 24 24"><path d="M8 21s-4-3-4-9 4-9 4-9"/><path d="M16 3s4 3 4 9-4 9-4 9"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></symbol>
+    </defs>
+  </svg>
+
   <div id="toolbar">
-    <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+    <div class="tb-left">
       <div class="brand">
+        <span class="brand-logo"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-cpu"/></svg></span>
         <span>SKETCH STUDIO</span>
         <span class="badge">SHRIKE-FI</span>
       </div>
-      <button id="btn-run" class="btn btn-run" type="button" title="Execute active sketch on Shrike-Fi ESP32-S3 (Ctrl+Enter)">Run Sketch</button>
-      <button id="btn-stop" class="btn btn-stop" type="button" title="Interrupt and stop a running sketch immediately">Stop</button>
-      <button id="btn-save" class="btn" type="button" title="Save active sketch to Shrike-Fi LittleFS flash (Ctrl+S)">Save</button>
-      <button id="btn-load" class="btn" type="button" title="List and load .py sketches stored on LittleFS">Load FS</button>
-      <button id="btn-export" class="btn" type="button" title="Download active sketch as a .py file to your device">Export Sketch</button>
-      <button id="btn-clear" class="btn" type="button" title="Clear the Sketch Console output and line error highlight">Clear</button>
-      <button id="btn-help" class="btn" type="button" title="Open guide on FPGA registers, Studio features, API reference, and debugging">Help</button>
+      <span class="tb-sep"></span>
+      <button id="btn-run" class="btn btn-run" type="button" title="Execute active sketch on Shrike-Fi ESP32-S3 (Ctrl+Enter)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Run Sketch</span></button>
+      <button id="btn-stop" class="btn btn-stop" type="button" title="Interrupt and stop a running sketch immediately"><svg class="ic" aria-hidden="true"><use href="#i-square"/></svg><span class="lbl">Stop</span></button>
+      <span class="tb-sep"></span>
+      <button id="btn-save" class="btn" type="button" title="Save active sketch to Shrike-Fi LittleFS flash (Ctrl+S)"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="lbl">Save</span></button>
+      <button id="btn-load" class="btn" type="button" title="List and load .py sketches stored on LittleFS"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Load FS</span></button>
+      <button id="btn-export" class="btn" type="button" title="Download active sketch as a .py file to your device"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span class="lbl">Export Sketch</span></button>
+      <button id="btn-clear" class="btn" type="button" title="Clear the Sketch Console output and line error highlight"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="lbl">Clear</span></button>
+      <button id="btn-help" class="btn" type="button" title="Open guide on FPGA registers, Studio features, API reference, and debugging"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span class="lbl">Help</span></button>
       <select id="samples" title="Load a real hardware/network example sketch into the editor">
         <option value="">-- Shrike-Fi Sketch Library --</option>
         <optgroup label="Wi-Fi, Real HTTP GET / POST &amp; JSON">
@@ -369,17 +481,19 @@ const char index_html[] PROGMEM = R"rawliteral(
         </optgroup>
       </select>
     </div>
-    <div style="font-size:11px; color:var(--muted); font-weight:700;">
-      <span id="net-info">IP: --</span> | <span id="run-stats">0ms</span> | <strong id="ws-status" style="color:#f85149;">LINK: DOWN</strong>
+    <div class="status-cluster">
+      <span class="status-pill"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span id="net-info">IP: --</span></span>
+      <span class="status-pill"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span id="run-stats">0ms</span></span>
+      <strong id="ws-status" style="color:#f85149;">LINK: DOWN</strong>
     </div>
   </div>
 
   <div id="agent-bar">
     <div class="agent-top">
-      <span class="agent-tag">MAKER AGENT</span>
+      <span class="agent-tag"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg>MAKER AGENT</span>
       <input id="agent-prompt" type="text" placeholder="Chain real steps with 'then', e.g. 'connect ssid Airtel_fran_9544 pass secret then http get then show temp and fpga reg 0 on oled sda 7 scl 6'">
-      <button id="btn-agent-build" class="btn btn-agent" type="button" title="Build Python sketch from prompt or selected intent">Build Sketch</button>
-      <button id="btn-agent-run" class="btn btn-run" type="button" title="Build Python sketch and run immediately">Build &amp; Run</button>
+      <button id="btn-agent-build" class="btn btn-agent" type="button" title="Build Python sketch from prompt or selected intent"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg><span class="lbl">Build Sketch</span></button>
+      <button id="btn-agent-run" class="btn btn-run" type="button" title="Build Python sketch and run immediately"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Build &amp; Run</span></button>
       <span id="agent-status">Mode: Real Hardware &amp; HTTP Agent</span>
     </div>
 
@@ -440,14 +554,14 @@ const char index_html[] PROGMEM = R"rawliteral(
     </div>
 
     <div class="agent-slots">
-      <span class="slot-item" title="Primary output GPIO (LED / buzzer / PWM / relay / IR LED)">OUT:<input id="slot-pin" type="text" value="21"></span>
-      <span class="slot-item" title="Primary input GPIO (button / IR / PIR / ADC / ultrasonic echo)">IN:<input id="slot-inpin" type="text" value="4"></span>
-      <span class="slot-item" title="Secondary pin (ultrasonic TRIG or second GPIO)">AUX:<input id="slot-auxpin" type="text" value="5"></span>
-      <span class="slot-item" title="I2C / OLED SDA GPIO">SDA:<input id="slot-sda" type="text" value="7"></span>
-      <span class="slot-item" title="I2C / OLED SCL GPIO">SCL:<input id="slot-scl" type="text" value="6"></span>
-      <span class="slot-item" title="FPGA register (0..7)">REG:<input id="slot-reg" type="text" value="0"></span>
-      <span class="slot-item" title="Byte value, PWM duty, or bitmask">VAL:<input id="slot-val" type="text" value="0xA5"></span>
-      <span class="slot-item" title="Loop count / repeats">CNT:<input id="slot-cnt" type="text" value="4"></span>
+      <span class="slot-item" title="Primary output GPIO (LED / buzzer / PWM / relay / IR LED)">OUT<input id="slot-pin" type="text" value="21"></span>
+      <span class="slot-item" title="Primary input GPIO (button / IR / PIR / ADC / ultrasonic echo)">IN<input id="slot-inpin" type="text" value="4"></span>
+      <span class="slot-item" title="Secondary pin (ultrasonic TRIG or second GPIO)">AUX<input id="slot-auxpin" type="text" value="5"></span>
+      <span class="slot-item" title="I2C / OLED SDA GPIO">SDA<input id="slot-sda" type="text" value="7"></span>
+      <span class="slot-item" title="I2C / OLED SCL GPIO">SCL<input id="slot-scl" type="text" value="6"></span>
+      <span class="slot-item" title="FPGA register (0..7)">REG<input id="slot-reg" type="text" value="0"></span>
+      <span class="slot-item" title="Byte value, PWM duty, or bitmask">VAL<input id="slot-val" type="text" value="0xA5"></span>
+      <span class="slot-item" title="Loop count / repeats">CNT<input id="slot-cnt" type="text" value="4"></span>
     </div>
   </div>
 
@@ -458,7 +572,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       <div id="subbar">
         <span id="active-file-label">main.py</span>
         <div class="subbar-right">
-          <button id="btn-copy-code" class="btn" type="button" title="Copy current Python sketch to clipboard">Copy Code</button>
+          <button id="btn-copy-code" class="btn" type="button" title="Copy current Python sketch to clipboard"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Code</button>
           <span id="cursor-info">Ln 1, Col 1</span>
         </div>
       </div>
@@ -487,7 +601,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     <div id="lower-pane">
       <div id="fpga-strip">
         <div class="reg-grid" id="fpga-regs" title="8-bit SPI register slots (0x00..0x07) exposed by the FPGA bitstream. Click any slot to target it for Poke.">
-          <strong style="color:#58a6ff;" title="SPI-mapped 8-bit registers between ESP32-S3 and FPGA">FPGA REGS:</strong>
+          <strong style="color:#58a6ff;" title="SPI-mapped 8-bit registers between ESP32-S3 and FPGA"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>FPGA REGS</strong>
           <span class="reg-chip" title="Register slot 0x00 (8-bit value) — click to select">0x00:--</span>
           <span class="reg-chip" title="Register slot 0x01 (8-bit value) — click to select">0x01:--</span>
           <span class="reg-chip" title="Register slot 0x02 (8-bit value) — click to select">0x02:--</span>
@@ -501,10 +615,10 @@ const char index_html[] PROGMEM = R"rawliteral(
           <span class="poke-mini">
             <input id="poke-reg" type="text" value="0" title="Target FPGA register index (0..7, or hex like 0x02)">
             <input id="poke-val" type="text" value="0xA5" title="8-bit byte to write (hex like 0xA5 or decimal 0..255)">
-            <button id="btn-fpga-poke" class="btn" type="button" title="Write (Poke) the byte value into the selected FPGA register over SPI">Poke</button>
+            <button id="btn-fpga-poke" class="btn" type="button" title="Write (Poke) the byte value into the selected FPGA register over SPI"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>Poke</button>
           </span>
-          <button id="btn-fpga-poll" class="btn" type="button" title="Toggle automatic 600ms polling of FPGA registers and Wi-Fi status">Auto Poll</button>
-          <button id="btn-fpga-read" class="btn" type="button" title="Fetch a one-time snapshot of FPGA registers 0x00..0x07 and network status">Read FPGA</button>
+          <button id="btn-fpga-poll" class="btn" type="button" title="Toggle automatic 600ms polling of FPGA registers and Wi-Fi status"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Auto Poll</button>
+          <button id="btn-fpga-read" class="btn" type="button" title="Fetch a one-time snapshot of FPGA registers 0x00..0x07 and network status"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg>Read FPGA</button>
         </div>
         <div class="fpga-help-line">
           Slots <code>0x00..0x07</code> show live 8-bit FPGA registers over SPI (hover a slot for binary bits; click to select). <strong>Poke</strong> writes a byte (e.g. <code>0xA5</code> or <code>165</code>) to a slot, <strong>Read FPGA</strong> refreshes once, and <strong>Auto Poll</strong> streams updates every 600ms.
@@ -514,9 +628,9 @@ const char index_html[] PROGMEM = R"rawliteral(
       <div id="bottom-split">
         <div id="console-card">
           <div class="pane-hdr">
-            <span>SKETCH CONSOLE / OUTPUT</span>
+            <span><svg class="ic" aria-hidden="true"><use href="#i-terminal"/></svg>SKETCH CONSOLE / OUTPUT</span>
             <div class="pane-hdr-actions">
-              <button id="btn-copy-out" class="btn" type="button" title="Copy console output to clipboard">Copy Output</button>
+              <button id="btn-copy-out" class="btn" type="button" title="Copy console output to clipboard"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Output</button>
               <span id="run-state" style="color:#3fb950;">READY</span>
             </div>
           </div>
@@ -524,13 +638,13 @@ const char index_html[] PROGMEM = R"rawliteral(
           <div id="input-row">
             <span id="prompt-txt" style="font-weight:700; color:var(--accent);">&gt;</span>
             <input id="py-stdin" type="text" autocomplete="off">
-            <button id="btn-send" class="btn btn-run" type="button">Send</button>
+            <button id="btn-send" class="btn btn-run" type="button"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>Send</button>
           </div>
         </div>
 
         <div id="vars-card">
           <div class="pane-hdr">
-            <span>VARIABLES</span>
+            <span><svg class="ic" aria-hidden="true"><use href="#i-variable"/></svg>VARIABLES</span>
             <span style="color:#8b949e;">STATE</span>
           </div>
           <div id="vars-body">(run a sketch to inspect variables)</div>
@@ -541,7 +655,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 
   <div id="modal-bg">
     <div id="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <strong id="modal-title">LittleFS Saved Sketches</strong>
         <button id="btn-modal-close" class="btn" type="button">Close</button>
       </div>
@@ -633,12 +747,13 @@ const char index_html[] PROGMEM = R"rawliteral(
       window.addEventListener('touchend', stopDrag);
 
       const copyTextToClipboard = (text, btn, defaultLabel) => {
+        const origHtml = btn ? btn.innerHTML : '';
         const markCopied = () => {
           if (!btn) return;
           btn.textContent = 'Copied!';
           btn.classList.add('active-tog');
           setTimeout(() => {
-            btn.textContent = defaultLabel;
+            btn.innerHTML = origHtml;
             btn.classList.remove('active-tog');
           }, 1200);
         };
@@ -1748,6 +1863,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
         addBtn.className = 'sym-btn';
+        addBtn.style.marginBottom = '4px';
         addBtn.textContent = '+ Sketch';
         addBtn.addEventListener('click', () => {
           const n = prompt('New Python sketch filename:', 'sketch' + (Object.keys(tabs).length + 1) + '.py');
@@ -1847,7 +1963,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 
       const renderFpgaRegs = (csv) => {
         const parts = String(csv || '').split(',');
-        let html = '<strong style="color:#58a6ff;">FPGA REGS:</strong>';
+        let html = '<strong style="color:#58a6ff;"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>FPGA REGS</strong>';
         for (let i = 0; i < 8; i++) {
           const rawVal = parts[i] ? parts[i].trim() : '--';
           const num = parseInt(rawVal, 16);
@@ -1982,6 +2098,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       document.getElementById('btn-send').addEventListener('click', sendStdin);
       document.getElementById('btn-help').addEventListener('click', openHelpModal);
       document.getElementById('btn-modal-close').addEventListener('click', () => { modalBg.style.display = 'none'; });
+      modalBg.addEventListener('click', (ev) => { if (ev.target === modalBg) modalBg.style.display = 'none'; });
       document.getElementById('btn-fpga-read').addEventListener('click', () => {
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send('FPGA::');
@@ -2098,8 +2215,9 @@ const char index_html[] PROGMEM = R"rawliteral(
               const b = document.createElement('button');
               b.type = 'button';
               b.className = 'btn';
-              b.style.cssText = 'display:block;width:100%;text-align:left;margin:4px 0;';
-              b.textContent = 'Load ' + fn;
+              b.style.cssText = 'display:flex;width:100%;text-align:left;margin:4px 0;';
+              b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>';
+              b.appendChild(document.createTextNode('Load ' + fn));
               b.addEventListener('click', () => { ws.send('LOAD::' + fn); modalBg.style.display = 'none'; });
               modalContent.appendChild(b);
             });
@@ -2140,3 +2258,18 @@ const char index_html[] PROGMEM = R"rawliteral(
 </body>
 </html>
 )rawliteral";
+
+// ---------------------------------------------------------------------
+//  Single entry point used by pybox.ino:  uiAttach(server);
+//  Registers the "/" route (and is the one place to add more UI assets
+//  later, e.g. embedded font byte arrays, without touching the .ino).
+// ---------------------------------------------------------------------
+inline void uiAttach(AsyncWebServer& s) {
+  s.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
+    // Explicit length avoids ambiguity with large PROGMEM strings.
+    AsyncWebServerResponse* resp = r->beginResponse_P(
+        200, "text/html", (const uint8_t*)index_html, strlen_P(index_html));
+    resp->addHeader("Cache-Control", "no-store");
+    r->send(resp);
+  });
+}
