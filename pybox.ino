@@ -45,7 +45,6 @@ volatile bool sysStatusPending = false;
 volatile bool fsListPending = false;
 volatile bool rvSendPending = false;
 String pendingRvHex = "";
-String pendingFsDel = "";
 
 String stdinLine = "";
 String inputPromptStr = "> ";
@@ -152,7 +151,7 @@ static String httpRequest(const String& url, const String& body, bool post) {
   if (!cli.connect(host.c_str(), port)) return "";
 
   String req = String(post ? "POST " : "GET ") + path + " HTTP/1.0\r\nHost: " + host +
-               "\r\nUser-Agent: ShrikeFi\r\nConnection: close\r\n";
+               "\r\nUser-Agent: SketchStudio\r\nConnection: close\r\n";
   if (post) req += "Content-Type: application/json\r\nContent-Length: " + String(body.length()) + "\r\n";
   req += "\r\n";
   if (post) req += body;
@@ -385,21 +384,33 @@ static void sendSysTelemetry() {
   uint32_t cpuMhz = ESP.getCpuFreqMHz();
   uint32_t upSec = millis() / 1000UL;
   float tempC = readChipTempC();
-  String bsState = bitstreamLoaded ? ("LOADED:" + String((unsigned)bitstreamBytes) + "B") : "NONE";
-  String oledState = oledReady ? ("READY@0x" + String(oledAddr, HEX)) : "NONE";
-  String staSsid = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : "NONE";
-  String staRssi = (WiFi.status() == WL_CONNECTED) ? (String(WiFi.RSSI()) + "dBm") : "N/A";
+
+  String chipModel = String(ESP.getChipModel()) + " r" + String(ESP.getChipRevision());
+  uint32_t flashMb = ESP.getFlashChipSize() / (1024UL * 1024UL);
+  uint32_t flashMhz = ESP.getFlashChipSpeed() / 1000000UL;
+  String macAddr = WiFi.macAddress();
+  String apIp = WiFi.softAPIP().toString();
+  String staIp = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "disconnected";
+
+  String bsState = bitstreamLoaded ? ("Loaded (" + String((unsigned)bitstreamBytes) + " B)") : "None on FS";
+  String oledState = oledReady ? ("Ready @ 0x" + String(oledAddr, HEX)) : "Not detected";
+  String staSsid = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : "AP Only";
+  String staRssi = (WiFi.status() == WL_CONNECTED) ? (String(WiFi.RSSI()) + " dBm") : "N/A";
   int apCh = WiFi.channel();
   int apCli = WiFi.softAPgetStationNum();
 
   String payload = "HEAP:" + String(freeHeap) +
                    "|MAX_ALLOC:" + String(maxAlloc) +
                    "|PSRAM:" + String(freePsram) +
-                   "|CPU:" + String(cpuMhz) + "MHz" +
+                   "|CPU:" + String(cpuMhz) + " MHz" +
                    "|TEMP:" + String(tempC, 1) +
                    "|UP:" + String(upSec) + "s" +
                    "|FS:" + String((unsigned)fsUsed) + "/" + String((unsigned)fsTotal) +
                    "|FS_FREE:" + String((unsigned)fsFree) +
+                   "|CHIP:" + chipModel +
+                   "|FLASH:" + String(flashMb) + "MB @ " + String(flashMhz) + "MHz" +
+                   "|MAC:" + macAddr +
+                   "|IPS:" + apIp + " / " + staIp +
                    "|BIT:" + bsState +
                    "|OLED:" + oledState +
                    "|STA_SSID:" + staSsid +
@@ -1500,7 +1511,7 @@ void setup() {
   Serial.begin(115200);
   delay(100);
   Serial.println();
-  Serial.println("[boot] PYTHON-BOX starting");
+  Serial.println("[boot] Sketch Studio starting");
 
   WiFi.mode(WIFI_AP);
   bool apOk = WiFi.softAP(AP_SSID, AP_PASS);
@@ -1521,7 +1532,7 @@ void setup() {
   oledInitBus(OLED_DEFAULT_ADDR, oledSdaPin, oledSclPin);
   Serial.printf("[boot] OLED %s\n", oledReady ? "ready" : "not found");
 
-  Serial.println("[boot] Initializing Shrike FPGA...");
+  Serial.println("[boot] Initializing FPGA...");
   fpga.begin();
 
   if (LittleFS.exists("/bitstream.bin")) {
@@ -1569,3 +1580,4 @@ void loop() {
 
   delay(1);
 }
+            
