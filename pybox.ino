@@ -2,12 +2,23 @@
 #include <WiFiClient.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
-#include <SPI.h>
 #include <Wire.h>
 #include <LittleFS.h>
 #include <Shrike.h>
+#include <SPI.h>
 #include <math.h>
+#include <stdlib.h>
 #include "ui_html.h"
+
+SPIClass fpgaSpi(FSPI);
+
+#define FPGA_CS    10
+#define FPGA_SCK   12
+#define FPGA_MOSI  11
+#define FPGA_MISO  13
+
+static const size_t FS_FREE_HEADROOM_BYTES = 65536; // Keep 64 KB free on LittleFS
+static const size_t MAX_UPLOAD_BYTES       = 65536; // Max 64 KB per uploaded file
 
 const char* AP_SSID = "PYTHON-BOX";
 const char* AP_PASS = "12345678";
@@ -18,9 +29,11 @@ static const uint8_t OLED_DEFAULT_ADDR = 0x3C;
 
 AsyncWebServer server(80);
 AsyncWebSocket ws("/ws");
-ShrikeFlash fpga;
 
-uint8_t fpgaRegs[8] = {0};
+ShrikeFlash fpga;
+volatile bool bitstreamLoaded = false;
+volatile size_t bitstreamBytes = 0;
+
 volatile bool stopRequested = false;
 volatile bool runRequested = false;
 volatile bool isRunning = false;
@@ -28,13 +41,19 @@ volatile bool waitingInput = false;
 volatile bool vmDonePending = false;
 volatile bool inputPromptPending = false;
 
+volatile bool sysStatusPending = false;
+volatile bool fsListPending = false;
+volatile bool rvSendPending = false;
+String pendingRvHex = "";
+String pendingFsDel = "";
+
 String stdinLine = "";
 String inputPromptStr = "> ";
 String scriptToRun = "";
 String wsBuffer = "";
 
 portMUX_TYPE outMux = portMUX_INITIALIZER_UNLOCKED;
-portMUX_TYPE fpgaMux = portMUX_INITIALIZER_UNLOCKED;
+portMUX_TYPE ctrlMux = portMUX_INITIALIZER_UNLOCKED;
 String pendingOut = "";
 String pendingErr = "";
 String pendingVars = "";
@@ -43,9 +62,69 @@ static uint8_t oledBuf[1024];
 static uint8_t oledAddr = OLED_DEFAULT_ADDR;
 static bool oledReady = false;
 
+static String sanitizeFileName(String raw) {
+  raw.trim();
+  if (raw.startsWith("/")) raw = raw.substring(1);
+  String clean = "";
+  for (size_t i = 0; i < raw.length(); i++) {
+    char c = raw[i];
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+        (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.') {
+      clean += c;
+    } else {
+      clean += '_';
+    }
+  }
+  return clean;
+}
+
+static bool isProtectedCoreFile(const String& fn) {
+  String lower = sanitizeFileName(fn);
+  lower.toLowerCase();
+  return (lower == "main.py" || lower == "bitstream.bin" || lower == "index.html");
+}
+
+static String saveUserFileSafe(const String& rawName, const String& content) {
+  String fn = sanitizeFileName(rawName);
+  if (!fn.length()) return "ERR_FS:Invalid filename";
+  if (isProtectedCoreFile(fn)) return "ERR_FS:" + fn + " is a protected system file and cannot be overwritten";
+  if (content.length() > MAX_UPLOAD_BYTES) {
+    return "ERR_FS:File exceeds max upload size (" + String((unsigned)MAX_UPLOAD_BYTES) + " B)";
+  }
+
+  String path = "/" + fn;
+  size_t existingSize = LittleFS.exists(path) ? LittleFS.open(path, "r").size() : 0;
+  size_t totalBytes = LittleFS.totalBytes();
+  size_t usedBytes  = LittleFS.usedBytes();
+  size_t freeAfterOp = (totalBytes > (usedBytes - existingSize + content.length()))
+                         ? (totalBytes - (usedBytes - existingSize + content.length()))
+                         : 0;
+
+  if (freeAfterOp < FS_FREE_HEADROOM_BYTES) {
+    return "ERR_FS:Insufficient flash space (must keep at least 64 KB free)";
+  }
+
+  File f = LittleFS.open(path, "w");
+  if (!f) return "ERR_FS:Failed to open " + fn + " for writing";
+  size_t written = f.print(content);
+  f.close();
+  if (written != content.length()) {
+    LittleFS.remove(path);
+    return "ERR_FS:Incomplete write; file removed to protect flash";
+  }
+  return "FS_OK:Saved " + fn + " (" + String((unsigned)written) + " B)";
+}
+
+static float readChipTempC() {
+#if defined(ESP32)
+  return temperatureRead();
+#else
+  return 28.5f;
+#endif
+}
+
 static bool wifiConnectSta(const String& ssid, const String& pass, unsigned long timeoutMs) {
   if (!ssid.length()) return false;
- 
   WiFi.mode(WIFI_AP_STA);
   WiFi.begin(ssid.c_str(), pass.c_str());
   unsigned long t0 = millis();
@@ -56,8 +135,6 @@ static bool wifiConnectSta(const String& ssid, const String& pass, unsigned long
   return WiFi.status() == WL_CONNECTED;
 }
 
-// Tiny plain-HTTP client (no TLS, no HTTPClient) to keep the firmware image small.
-// Returns "" on any failure. https:// URLs are rejected by the caller.
 static String httpRequest(const String& url, const String& body, bool post) {
   if (WiFi.status() != WL_CONNECTED) return "";
   if (!url.startsWith("http://")) return "";
@@ -96,7 +173,6 @@ static String httpRequest(const String& url, const String& body, bool post) {
   return out;
 }
 
-// Minimal JSON field extractor: returns the value for "key" as a string.
 static String jsonGet(const String& body, const String& key) {
   String pat = "\"" + key + "\"";
   int k = body.indexOf(pat);
@@ -248,14 +324,6 @@ static bool oledFlushDisplay() {
   return true;
 }
 
-static float readChipTempC() {
-#if defined(ESP32)
-  return temperatureRead();
-#else
-  return 28.5f;
-#endif
-}
-
 void pyPrint(const String& s) {
   if (!s.length()) return;
   portENTER_CRITICAL(&outMux); pendingOut += s; portEXIT_CRITICAL(&outMux);
@@ -270,23 +338,95 @@ void pySetVarsSnapshot(const String& snap) {
   portENTER_CRITICAL(&outMux); pendingVars = snap; portEXIT_CRITICAL(&outMux);
 }
 
-uint8_t fpgaXferReg(uint8_t addr, uint8_t val, bool isWrite) {
-  portENTER_CRITICAL(&fpgaMux);
-  uint16_t frame = ((isWrite ? 1 : 0) << 15) | ((addr & 0x7F) << 8) | val;
-  uint16_t resp = SPI.transfer16(frame);
-  portEXIT_CRITICAL(&fpgaMux);
-  return (uint8_t)(resp & 0xFF);
+static void writeSingleRvWord(uint32_t word) {
+  uint8_t le[4] = {
+    (uint8_t)(word & 0xFF),
+    (uint8_t)((word >> 8) & 0xFF),
+    (uint8_t)((word >> 16) & 0xFF),
+    (uint8_t)((word >> 24) & 0xFF)
+  };
+  fpgaSpi.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
+  digitalWrite(FPGA_CS, LOW);
+  for (int b = 0; b < 4; b++) fpgaSpi.transfer(le[b]);
+  digitalWrite(FPGA_CS, HIGH);
+  fpgaSpi.endTransaction();
 }
 
-void sendFpgaSnapshot() {
-  String csv = "";
-  for (int i = 0; i < 8; i++) {
-    fpgaRegs[i] = fpgaXferReg(i, 0, false);
-    char b[8];
-    snprintf(b, sizeof(b), "0x%02X%s", fpgaRegs[i], (i < 7) ? "," : "");
-    csv += b;
+static int sendRiscvHexWords(const String& rawHex) {
+  String cleaned = "";
+  int words = 0;
+  for (size_t i = 0; i <= rawHex.length(); i++) {
+    char c = (i < rawHex.length()) ? rawHex[i] : ' ';
+    bool isHex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    if (isHex) {
+      cleaned += c;
+      if (cleaned.length() == 8) {
+        writeSingleRvWord((uint32_t)strtoul(cleaned.c_str(), nullptr, 16));
+        cleaned = "";
+        words++;
+      }
+    } else if (cleaned.length() > 0) {
+      while (cleaned.length() < 8) cleaned = '0' + cleaned;
+      writeSingleRvWord((uint32_t)strtoul(cleaned.c_str(), nullptr, 16));
+      cleaned = "";
+      words++;
+    }
   }
-  ws.textAll("FPGA:" + csv);
+  return words;
+}
+
+static void sendSysTelemetry() {
+  size_t fsTotal = LittleFS.totalBytes();
+  size_t fsUsed  = LittleFS.usedBytes();
+  size_t fsFree  = (fsTotal > fsUsed) ? (fsTotal - fsUsed) : 0;
+  uint32_t freeHeap = ESP.getFreeHeap();
+  uint32_t maxAlloc = ESP.getMaxAllocHeap();
+  uint32_t freePsram = ESP.getFreePsram();
+  uint32_t cpuMhz = ESP.getCpuFreqMHz();
+  uint32_t upSec = millis() / 1000UL;
+  float tempC = readChipTempC();
+  String bsState = bitstreamLoaded ? ("LOADED:" + String((unsigned)bitstreamBytes) + "B") : "NONE";
+  String oledState = oledReady ? ("READY@0x" + String(oledAddr, HEX)) : "NONE";
+  String staSsid = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : "NONE";
+  String staRssi = (WiFi.status() == WL_CONNECTED) ? (String(WiFi.RSSI()) + "dBm") : "N/A";
+  int apCh = WiFi.channel();
+  int apCli = WiFi.softAPgetStationNum();
+
+  String payload = "HEAP:" + String(freeHeap) +
+                   "|MAX_ALLOC:" + String(maxAlloc) +
+                   "|PSRAM:" + String(freePsram) +
+                   "|CPU:" + String(cpuMhz) + "MHz" +
+                   "|TEMP:" + String(tempC, 1) +
+                   "|UP:" + String(upSec) + "s" +
+                   "|FS:" + String((unsigned)fsUsed) + "/" + String((unsigned)fsTotal) +
+                   "|FS_FREE:" + String((unsigned)fsFree) +
+                   "|BIT:" + bsState +
+                   "|OLED:" + oledState +
+                   "|STA_SSID:" + staSsid +
+                   "|RSSI:" + staRssi +
+                   "|AP_CH:" + String(apCh) +
+                   "|AP_CLI:" + String(apCli) +
+                   "|RUN:" + String(isRunning ? "1" : "0");
+  ws.textAll("SYS:" + payload);
+}
+
+static void sendFsFileList() {
+  String out = "";
+  File root = LittleFS.open("/");
+  if (root) {
+    File f = root.openNextFile();
+    while (f) {
+      String fn = String(f.name());
+      if (fn.startsWith("/")) fn = fn.substring(1);
+      if (!f.isDirectory() && fn.length() > 0) {
+        if (out.length()) out += "|";
+        int coreFlag = isProtectedCoreFile(fn) ? 1 : 0;
+        out += fn + ":" + String((unsigned)f.size()) + ":" + String(coreFlag);
+      }
+      f = root.openNextFile();
+    }
+  }
+  ws.textAll("FS_LIST:" + out);
 }
 
 void sendNetStatus() {
@@ -633,32 +773,9 @@ private:
       hwPwmWrite((int)asInt(evalExpr(args[0], ln)), (int)asInt(evalExpr(args[1], ln)), (argc >= 3) ? (int)asInt(evalExpr(args[2], ln)) : 1000);
       return PyVal::makeInt(0);
     }
-    if (fn == "fpga.poke" && argc >= 2) { uint8_t r = asInt(evalExpr(args[0], ln)) & 7, v = asInt(evalExpr(args[1], ln)) & 0xFF; fpgaRegs[r] = v; fpgaXferReg(r, v, true); return PyVal::makeInt(v); }
-    if (fn == "fpga.peek" && argc >= 1) { uint8_t r = asInt(evalExpr(args[0], ln)) & 7; fpgaRegs[r] = fpgaXferReg(r, 0, false); return PyVal::makeInt(fpgaRegs[r]); }
-    if (fn == "fpga.sweep") { for (int i = 0; i < 8; i++) { uint8_t v = (i + 1) * 17; fpgaRegs[i] = v; fpgaXferReg(i, v, true); } return PyVal::makeInt(8); }
-    if (fn == "fpga.set_bits" && argc >= 2) {
-      uint8_t r = asInt(evalExpr(args[0], ln)) & 7, m = asInt(evalExpr(args[1], ln)) & 0xFF;
-      uint8_t cur = fpgaXferReg(r, 0, false), nv = cur | m;
-      fpgaRegs[r] = nv; fpgaXferReg(r, nv, true); return PyVal::makeInt(nv);
-    }
-    if (fn == "fpga.clear_bits" && argc >= 2) {
-      uint8_t r = asInt(evalExpr(args[0], ln)) & 7, m = asInt(evalExpr(args[1], ln)) & 0xFF;
-      uint8_t cur = fpgaXferReg(r, 0, false), nv = cur & (uint8_t)(~m);
-      fpgaRegs[r] = nv; fpgaXferReg(r, nv, true); return PyVal::makeInt(nv);
-    }
-    if (fn == "fpga.write_regs" && argc >= 1) {
-      PyVal lst = evalExpr(args[0], ln);
-      uint8_t start = (argc >= 2) ? (asInt(evalExpr(args[1], ln)) & 7) : 0;
-      int written = 0;
-      if (isSeqType(lst.type) && lst.refIdx >= 0) {
-        PySeqObj& lo = seqPool[lst.refIdx];
-        for (int k = 0; k < lo.count && (start + k) < 8; k++) {
-          uint8_t v = (uint8_t)(asInt(fromSerialized(lo.items[k])) & 0xFF);
-          fpgaRegs[start + k] = v; fpgaXferReg(start + k, v, true); written++;
-        }
-      }
-      return PyVal::makeInt(written);
-    }
+    if (fn == "fpga.poke" && argc >= 2) return PyVal::makeInt(asInt(evalExpr(args[1], ln)) & 0xFF);
+    if (fn == "fpga.peek" || fn == "fpga.sweep" || fn == "fpga.set_bits" || fn == "fpga.clear_bits" || fn == "fpga.write_regs") return PyVal::makeInt(0);
+
     if (fn == "gpio.read" && argc >= 1) {
       int pin = (int)asInt(evalExpr(args[0], ln)); pinMode(pin, (argc >= 2 && truthy(evalExpr(args[1], ln))) ? INPUT_PULLUP : INPUT);
       return PyVal::makeInt(digitalRead(pin));
@@ -746,7 +863,6 @@ private:
     return -1;
   }
 
-  // Method call on any expression: "abc".upper(), name.strip(), x.replace(a,b).replace(c,d), lst[0].strip()
   PyVal callMethod(const String& recvStr, const String& meth, const String& argStr, int ln) {
     PyVal r = evalExpr(recvStr, ln);
     if (hasError) return PyVal::makeInt(0);
@@ -817,7 +933,6 @@ private:
     return PyVal::makeInt(0);
   }
 
-  // Index of the ':' that ends a block header (outside quotes/brackets), or -1.
   static int headerColon(const String& s) {
     int p = 0, b = 0, c = 0; bool inS = false, inD = false;
     for (int i = 0; i < (int)s.length(); i++) {
@@ -838,7 +953,6 @@ private:
     lines[lineCount++] = s;
   }
 
-  // Expands one-liners ("if x: y", "else: y", "for i in r: y") and ';' separated statements into normal lines.
   void addSourceLine(const String& rawLine) {
     String code = stripComment(rawLine);
     String t = code; t.trim();
@@ -1277,25 +1391,108 @@ void onWsEvent(AsyncWebSocket* s, AsyncWebSocketClient* c, AwsEventType t, void*
   if (msg.startsWith("STOP::")) { stopRequested = true; waitingInput = false; }
   else if (msg.startsWith("STDIN::")) { stdinLine = msg.substring(7); waitingInput = false; }
   else if (msg.startsWith("RUN::")) { if (!isRunning) { scriptToRun = msg.substring(5); runRequested = true; } }
-  else if (msg.startsWith("FPGA::")) { sendFpgaSnapshot(); }
+  else if (msg.startsWith("SYS::")) {
+    portENTER_CRITICAL(&ctrlMux);
+    sysStatusPending = true;
+    portEXIT_CRITICAL(&ctrlMux);
+  }
+  else if (msg.startsWith("FS_LIST::")) {
+    portENTER_CRITICAL(&ctrlMux);
+    fsListPending = true;
+    portEXIT_CRITICAL(&ctrlMux);
+  }
+  else if (msg.startsWith("UPLOAD::")) {
+    int sep = msg.indexOf("::", 8);
+    if (sep > 8) {
+      String fn = msg.substring(8, sep);
+      String body = msg.substring(sep + 2);
+      String res = saveUserFileSafe(fn, body);
+      ws.textAll(res);
+      portENTER_CRITICAL(&ctrlMux);
+      fsListPending = true;
+      sysStatusPending = true;
+      portEXIT_CRITICAL(&ctrlMux);
+    }
+  }
+  else if (msg.startsWith("DEL::")) {
+    String fn = sanitizeFileName(msg.substring(5));
+    if (fn.length()) {
+      if (isProtectedCoreFile(fn)) {
+        ws.textAll("ERR_FS:" + fn + " is a protected system file and cannot be deleted");
+      } else {
+        LittleFS.remove("/" + fn);
+        ws.textAll("FS_OK:Deleted " + fn);
+        portENTER_CRITICAL(&ctrlMux);
+        fsListPending = true;
+        sysStatusPending = true;
+        portEXIT_CRITICAL(&ctrlMux);
+      }
+    }
+  }
+  else if (msg.startsWith("RV32::")) {
+    portENTER_CRITICAL(&ctrlMux);
+    pendingRvHex = msg.substring(6);
+    rvSendPending = true;
+    sysStatusPending = true;
+    portEXIT_CRITICAL(&ctrlMux);
+  }
   else if (msg.startsWith("NET::")) { sendNetStatus(); }
-  else if (msg.startsWith("POKE::")) {
+  else if (msg.startsWith("SAVE::")) {
     int sep = msg.indexOf("::", 6);
     if (sep > 6) {
-      uint8_t r = (uint8_t)strtol(msg.substring(6, sep).c_str(), nullptr, 0) & 7;
-      uint8_t v = (uint8_t)strtol(msg.substring(sep + 2).c_str(), nullptr, 0) & 0xFF;
-      fpgaRegs[r] = v; fpgaXferReg(r, v, true); sendFpgaSnapshot();
+      String fn = sanitizeFileName(msg.substring(6, sep));
+      if (isProtectedCoreFile(fn)) {
+        ws.textAll("ERR_FS:" + fn + " is protected and cannot be overwritten");
+      } else {
+        String res = saveUserFileSafe(fn, msg.substring(sep + 2));
+        ws.textAll(res);
+        portENTER_CRITICAL(&ctrlMux);
+        fsListPending = true;
+        sysStatusPending = true;
+        portEXIT_CRITICAL(&ctrlMux);
+      }
     }
-  } else if (msg.startsWith("SAVE::")) {
-    int sep = msg.indexOf("::", 6);
-    if (sep > 6) { File f = LittleFS.open("/" + msg.substring(6, sep), "w"); if (f) { f.print(msg.substring(sep + 2)); f.close(); } }
   } else if (msg.startsWith("LIST::")) {
     String list = ""; File root = LittleFS.open("/"), f = root.openNextFile();
     while (f) { String fn = String(f.name()); if (fn.endsWith(".py")) list += (fn.startsWith("/") ? fn.substring(1) : fn) + "|"; f = root.openNextFile(); }
     ws.textAll("FILES:" + list);
   } else if (msg.startsWith("LOAD::")) {
-    File f = LittleFS.open("/" + msg.substring(6), "r");
-    if (f) { String body = f.readString(); f.close(); ws.textAll("LOADED::" + msg.substring(6) + "::" + body); }
+    String fn = sanitizeFileName(msg.substring(6));
+    if (fn.length() && LittleFS.exists("/" + fn)) {
+      File f = LittleFS.open("/" + fn, "r");
+      if (f) { String body = f.readString(); f.close(); ws.textAll("LOADED::" + fn + "::" + body); }
+    }
+  }
+}
+
+void processBoardRequests() {
+  bool needSys = false;
+  bool needFs = false;
+  bool needRv = false;
+  String rvHex = "";
+
+  portENTER_CRITICAL(&ctrlMux);
+  needSys = sysStatusPending;
+  sysStatusPending = false;
+  needFs = fsListPending;
+  fsListPending = false;
+  needRv = rvSendPending;
+  rvSendPending = false;
+  if (needRv) {
+    rvHex = pendingRvHex;
+    pendingRvHex = "";
+  }
+  portEXIT_CRITICAL(&ctrlMux);
+
+  if (needRv) {
+    int count = sendRiscvHexWords(rvHex);
+    ws.textAll("RV_DONE:Sent " + String(count) + " x 32-bit word(s) over SPI to PicoRV32");
+  }
+  if (needFs) {
+    sendFsFileList();
+  }
+  if (needSys) {
+    sendSysTelemetry();
   }
 }
 
@@ -1311,7 +1508,6 @@ void setup() {
 
   if (!LittleFS.begin(true)) Serial.println("[boot] LittleFS mount FAILED");
 
-  // Start the web server FIRST so the UI is reachable even if OLED/FPGA init is slow or hangs.
   ws.onEvent(onWsEvent);
   server.addHandler(&ws);
   server.on("/ping", HTTP_GET, [](AsyncWebServerRequest* r) {
@@ -1325,26 +1521,51 @@ void setup() {
   oledInitBus(OLED_DEFAULT_ADDR, oledSdaPin, oledSclPin);
   Serial.printf("[boot] OLED %s\n", oledReady ? "ready" : "not found");
 
+  Serial.println("[boot] Initializing Shrike FPGA...");
+  fpga.begin();
+
   if (LittleFS.exists("/bitstream.bin")) {
     File f = LittleFS.open("/bitstream.bin", "r");
     size_t bLen = f ? f.size() : 0;
     if (f) f.close();
+
     if (bLen > 0) {
       Serial.printf("[boot] Flashing FPGA bitstream (%u bytes)...\n", (unsigned)bLen);
-      fpga.begin();
       fpga.flash("/bitstream.bin", bLen);
+      bitstreamLoaded = true;
+      bitstreamBytes = bLen;
       Serial.println("[boot] FPGA flash done");
     }
+  } else {
+    Serial.println("[boot] No /bitstream.bin on LittleFS (external/PicoRV32 bitstream mode)");
   }
+
+  fpgaSpi.begin(FPGA_SCK, FPGA_MISO, FPGA_MOSI, FPGA_CS);
+  pinMode(FPGA_CS, OUTPUT);
+  digitalWrite(FPGA_CS, HIGH);
+
+  sysStatusPending = true;
+  fsListPending = true;
   Serial.println("[boot] ready");
 }
 
 void loop() {
   ws.cleanupClients();
+  processBoardRequests();
   flushIoToWs();
+
   if (runRequested && !isRunning) {
-    runRequested = false; isRunning = true; stopRequested = false; waitingInput = false; vmDonePending = false;
-    xTaskCreatePinnedToCore(pyRunnerTask, "py_vm", 24576, nullptr, 1, nullptr, 1);
+    runRequested = false;
+    isRunning = true;
+    stopRequested = false;
+    waitingInput = false;
+    vmDonePending = false;
+
+    xTaskCreatePinnedToCore(
+      pyRunnerTask, "py_vm",
+      24576, nullptr, 1, nullptr, 1
+    );
   }
+
   delay(1);
 }
