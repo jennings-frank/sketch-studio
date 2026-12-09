@@ -1318,13 +1318,7 @@ void setup() {
     r->send(200, "text/plain", "ok");
   });
   server.on("/favicon.ico", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(204); });
-  server.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
-    // Explicit length avoids ambiguity with large PROGMEM strings (~75 KB).
-    AsyncWebServerResponse* resp = r->beginResponse_P(
-        200, "text/html", (const uint8_t*)index_html, strlen_P(index_html));
-    resp->addHeader("Cache-Control", "no-store");
-    r->send(resp);
-  });
+  uiAttach(server);
   server.begin();
   Serial.printf("[boot] HTTP server up, UI size %u bytes\n", (unsigned)strlen_P(index_html));
 
