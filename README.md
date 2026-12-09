@@ -2,6 +2,9 @@
 
 A browser-based remote Python sketch runner and hardware/FPGA control IDE for **Shrike-Fi** (`ESP32-S3` + `FPGA`), served over Wi-Fi (`http://192.168.4.1`) from the board itself. Write, lint, save, and run pin-explicit Python sketches remotely without reflashing C++ for every experiment.
 
+![SS screenshot](ss1.png)
+![SS screenshot](ss2.png)
+
 ---
 
 ## Features
