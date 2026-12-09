@@ -2,672 +2,439 @@
 #include <pgmspace.h>
 #include <ESPAsyncWebServer.h>
 
-// =====================================================================
-//  SHRIKE-FI SKETCH STUDIO  --  fully self-contained UI (no internet)
-//  - Icons: inline SVG sprite (Lucide-style, MIT-compatible shapes)
-//  - Fonts: native system font stacks (Inter / SF / Segoe / Roboto and
-//           JetBrains / Cascadia / SF Mono / Menlo / Consolas), zero bytes
-//  - Served by uiAttach(server) at the bottom of this file
-// =====================================================================
-
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b0f14">
-  <title>SHRIKE-FI SKETCH STUDIO // Maker Edge Agent</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2358a6ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3'/%3E%3C/svg%3E">
-  <style>
-    :root {
-      --bg: #0b0f14;
-      --bg-elev: #0f141b;
-      --panel: #141a22;
-      --panel2: #1b222c;
-      --panel3: #232c38;
-      --border: #28313d;
-      --border-strong: #3a4656;
-      --fg: #e6edf3;
-      --fg-dim: #b4bfcb;
-      --muted: #8793a1;
-      --accent: #58a6ff;
-      --accent-strong: #388bfd;
-      --accent2: #3fb950;
-      --warn: #d29922;
-      --danger: #f85149;
-      --line-hl: rgba(88, 166, 255, 0.07);
-      --err-bg: rgba(248, 81, 73, 0.22);
-      --kw: #ff7b72;
-      --bi: #79c0ff;
-      --hw: #d2a8ff;
-      --str: #a5d6ff;
-      --num: #79c0ff;
-      --com: #7d8896;
-      --radius: 8px;
-      --radius-sm: 6px;
-      --shadow-1: 0 1px 2px rgba(0,0,0,.35);
-      --shadow-2: 0 6px 18px rgba(0,0,0,.45);
-      --ring: 0 0 0 3px rgba(88,166,255,.28);
-      --font-ui: Inter, "Inter var", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-      --font-code: "JetBrains Mono", "Cascadia Code", "Cascadia Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
-    }
-    * { box-sizing: border-box; }
-    html { color-scheme: dark; }
-    body {
-      margin: 0; height: 100dvh;
-      background:
-        radial-gradient(1200px 400px at 10% -10%, rgba(88,166,255,.07), transparent 60%),
-        var(--bg);
-      color: var(--fg);
-      font-family: var(--font-ui);
-      font-size: 12.5px;
-      line-height: 1.4;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      text-rendering: optimizeLegibility;
-      display: flex; flex-direction: column; overflow: hidden;
-    }
-    ::selection { background: rgba(88,166,255,.35); }
-    * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-    ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
-    ::-webkit-scrollbar-thumb:hover { background: #4b5a6e; background-clip: padding-box; border: 2px solid transparent; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-corner { background: transparent; }
-
-    .ic {
-      width: 14px; height: 14px; flex: none;
-      stroke: currentColor; fill: none; stroke-width: 2;
-      stroke-linecap: round; stroke-linejoin: round;
-      vertical-align: -2px;
-    }
-    .ic-lg { width: 18px; height: 18px; }
-
-    #toolbar {
-      flex-shrink: 0;
-      background: linear-gradient(180deg, var(--panel) 0%, var(--bg-elev) 100%);
-      border-bottom: 1px solid var(--border);
-      padding: 8px 12px; display: flex; justify-content: space-between;
-      align-items: center; gap: 8px; flex-wrap: wrap;
-      box-shadow: var(--shadow-1);
-    }
-    .tb-left { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
-    .brand {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 13.5px; font-weight: 800; letter-spacing: 0.08em; color: #f0f6fc;
-      padding-right: 4px;
-    }
-    .brand-logo {
-      width: 26px; height: 26px; border-radius: 7px;
-      display: inline-flex; align-items: center; justify-content: center;
-      color: #fff;
-      background: linear-gradient(135deg, #388bfd 0%, #8957e5 100%);
-      box-shadow: 0 2px 8px rgba(56,139,253,.35), inset 0 1px 0 rgba(255,255,255,.25);
-    }
-    .badge {
-      font-family: var(--font-code);
-      font-size: 9.5px; padding: 2px 8px; border-radius: 999px;
-      background: rgba(88,166,255,.1); color: var(--accent);
-      border: 1px solid rgba(88,166,255,.35); font-weight: 700; letter-spacing: .06em;
-    }
-    .btn {
-      font-family: var(--font-ui);
-      display: inline-flex; align-items: center; gap: 6px;
-      background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-      border-radius: var(--radius-sm); padding: 5px 10px;
-      font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; cursor: pointer;
-      line-height: 1.2; white-space: nowrap;
-      transition: background .15s, border-color .15s, transform .05s, box-shadow .15s;
-      box-shadow: var(--shadow-1);
-    }
-    .btn:hover { border-color: var(--border-strong); background: var(--panel3); }
-    .btn:active { transform: translateY(1px); }
-    .btn:focus-visible, select:focus-visible, input:focus-visible, .tab:focus-visible, .sym-btn:focus-visible {
-      outline: none; box-shadow: var(--ring); border-color: var(--accent);
-    }
-    .btn.active-tog { border-color: var(--accent2); color: var(--accent2); background: rgba(63,185,80,.1); }
-    .btn-run { background: linear-gradient(180deg, #2ea043, #238636); color: #fff; border-color: #2ea043; font-weight: 700; }
-    .btn-run:hover { background: linear-gradient(180deg, #3fb950, #2ea043); border-color: #3fb950; }
-    .btn-agent { background: linear-gradient(180deg, #388bfd, #1f6feb); color: #fff; border-color: #388bfd; font-weight: 700; }
-    .btn-agent:hover { background: linear-gradient(180deg, #58a6ff, #388bfd); border-color: #58a6ff; }
-    .btn-stop { background: linear-gradient(180deg, #e5484d, #da3633); color: #fff; border-color: #f85149; font-weight: 700; }
-    .btn-stop:hover { background: linear-gradient(180deg, #f85149, #e5484d); }
-    select {
-      font-family: var(--font-ui);
-      background: var(--bg-elev); color: var(--fg); border: 1px solid var(--border);
-      border-radius: var(--radius-sm); padding: 5px 8px; font-size: 11.5px; font-weight: 600;
-      max-width: 290px; cursor: pointer;
-    }
-    select:hover { border-color: var(--border-strong); }
-
-    .status-cluster {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-      font-size: 11px; color: var(--muted); font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    .status-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 3px 9px; border-radius: 999px;
-      background: var(--bg-elev); border: 1px solid var(--border);
-    }
-    .status-pill .ic { width: 12px; height: 12px; }
-    #ws-status { font-weight: 700; letter-spacing: .04em; }
-
-    #tabbar {
-      flex-shrink: 0; background: var(--bg-elev); border-bottom: 1px solid var(--border);
-      padding: 5px 12px 0; display: flex; align-items: flex-end; gap: 3px; overflow-x: auto;
-    }
-    .tab {
-      font-family: var(--font-code);
-      background: transparent; color: var(--muted); border: 1px solid transparent;
-      border-bottom: none;
-      border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 5px 12px; font-size: 11px; font-weight: 600;
-      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-      transition: color .15s, background .15s;
-    }
-    .tab:hover { color: var(--fg); background: rgba(255,255,255,.03); }
-    .tab.active {
-      background: var(--bg); color: #f0f6fc; font-weight: 700;
-      border-color: var(--border); box-shadow: inset 0 2px 0 var(--accent);
-    }
-    .tab-x { color: var(--muted); font-weight: 700; padding: 0 2px; border-radius: 4px; }
-    .tab-x:hover { color: var(--danger); background: rgba(248,81,73,.12); }
-
-    #agent-bar {
-      flex-shrink: 0; background: linear-gradient(180deg, #101722, #0e141d); border-bottom: 1px solid var(--border);
-      padding: 8px 12px; display: flex; flex-direction: column; gap: 7px;
-    }
-    .agent-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    .agent-tag {
-      display: inline-flex; align-items: center; gap: 5px;
-      font-family: var(--font-ui);
-      font-size: 10px; font-weight: 800; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 5px;
-      background: rgba(88,166,255,.12); color: var(--accent); border: 1px solid rgba(88,166,255,.35);
-    }
-    .agent-tag .ic { width: 12px; height: 12px; }
-    #agent-prompt {
-      flex: 1; min-width: 220px; background: var(--bg); color: var(--fg);
-      border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px;
-      font-family: var(--font-ui); font-size: 12px; font-weight: 500; outline: none;
-      transition: border-color .15s, box-shadow .15s;
-    }
-    #agent-prompt::placeholder { color: #5f6b7a; }
-    #agent-prompt:focus { border-color: var(--accent); box-shadow: var(--ring); }
-    .intent-cats-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .cat-select {
-      background: var(--panel2); color: var(--fg); border: 1px solid var(--border);
-      border-radius: var(--radius-sm); padding: 4px 7px; font-family: var(--font-ui); font-size: 10.5px;
-      font-weight: 600; max-width: 225px;
-    }
-    .cat-select:focus { border-color: var(--accent); outline: none; }
-    .agent-slots {
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10px; color: var(--muted);
-      font-weight: 700; letter-spacing: .05em;
-    }
-    .slot-item { display: inline-flex; align-items: center; gap: 4px; }
-    .slot-item input {
-      width: 58px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 3px 6px; font-family: var(--font-code); font-size: 11px; font-weight: 500;
-      font-variant-numeric: tabular-nums;
-    }
-    #agent-status { font-family: var(--font-ui); font-size: 10.5px; color: var(--accent); font-weight: 600; }
-
-    #workspace {
-      flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 10px;
-    }
-    #editor-card {
-      height: 52%; min-height: 110px; display: flex; flex-direction: column;
-      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
-      box-shadow: var(--shadow-2);
-    }
-    #split-resizer {
-      flex-shrink: 0; height: 9px; cursor: row-resize;
-      display: flex; align-items: center; justify-content: center;
-      background: transparent; touch-action: none; user-select: none;
-    }
-    #split-resizer::before {
-      content: ""; width: 56px; height: 3px; border-radius: 999px;
-      background: var(--border-strong); transition: background .15s, width .15s;
-    }
-    #split-resizer:hover::before, #split-resizer.dragging::before { background: var(--accent); width: 80px; }
-
-    #subbar {
-      flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 5px 12px; font-size: 11px; color: var(--muted); font-weight: 600;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-    }
-    #active-file-label {
-      display: inline-flex; align-items: center; gap: 6px; color: var(--fg-dim);
-      font-family: var(--font-code); font-weight: 600;
-    }
-    .subbar-right { display: flex; align-items: center; gap: 10px; }
-    #cursor-info { font-family: var(--font-code); font-variant-numeric: tabular-nums; font-size: 10.5px; }
-    #symbar {
-      flex-shrink: 0; background: var(--bg-elev); border-bottom: 1px solid var(--border);
-      padding: 4px 10px; display: flex; gap: 5px; overflow-x: auto; align-items: center;
-    }
-    .sym-btn {
-      background: var(--panel2); color: var(--fg-dim); border: 1px solid var(--border);
-      border-radius: 5px; padding: 2px 8px; font-family: var(--font-code); font-size: 11px; font-weight: 600; cursor: pointer;
-      transition: border-color .15s, color .15s, background .15s; white-space: nowrap;
-    }
-    .sym-btn:hover { border-color: var(--accent); color: #fff; background: var(--panel3); }
-
-    #editor-pane { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
-    #gutter {
-      width: 50px; background: var(--bg-elev); color: #566273;
-      border-right: 1px solid var(--border); padding: 10px 8px 10px 2px;
-      text-align: right; font-family: var(--font-code); font-size: 13px; font-weight: 400; line-height: 1.6;
-      overflow: hidden; white-space: pre; user-select: none; font-variant-numeric: tabular-nums;
-    }
-    #code-stack { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
-    #py-highlight, #py-code {
-      position: absolute; inset: 0; margin: 0; padding: 10px 14px;
-      font-family: var(--font-code);
-      font-size: 13px; font-weight: 400; line-height: 1.6; letter-spacing: 0;
-      font-variant-ligatures: none;
-      white-space: pre; overflow: auto; border: none; outline: none;
-      tab-size: 4; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
-    }
-    #py-highlight { color: var(--fg); pointer-events: none; z-index: 1; background: var(--bg); }
-    #py-code {
-      background: transparent; color: transparent; caret-color: var(--accent);
-      resize: none; z-index: 2; user-select: text;
-    }
-    .line-box { display: inline-block; width: 100%; min-height: 1.6em; }
-    .cur-line { background: var(--line-hl); }
-    .lint-line { background: rgba(210, 153, 34, 0.14); box-shadow: inset 2px 0 0 var(--warn); }
-    .err-line { background: var(--err-bg); box-shadow: inset 2px 0 0 var(--danger); }
-
-    .tok-kw  { color: var(--kw); }
-    .tok-bi  { color: var(--bi); }
-    .tok-hw  { color: var(--hw); }
-    .tok-str { color: var(--str); }
-    .tok-num { color: var(--num); }
-    .tok-com { color: var(--com); font-style: italic; }
-
-    #lint-bar {
-      flex-shrink: 0; background: var(--panel); border-top: 1px solid var(--border);
-      padding: 4px 12px; font-family: var(--font-ui); font-size: 11px; font-weight: 600; color: var(--accent2);
-      max-height: 54px; overflow-y: auto; white-space: pre-wrap;
-    }
-    #lint-bar.has-issues { background: rgba(210, 153, 34, 0.1); color: #e3b341; border-top-color: var(--warn); }
-
-    #lower-pane { flex: 1; min-height: 110px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-    #fpga-strip {
-      flex-shrink: 0; background: var(--panel); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 7px 12px; font-size: 11px; font-weight: 600;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      box-shadow: var(--shadow-1);
-    }
-    .reg-grid { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .reg-grid strong { display: inline-flex; align-items: center; gap: 5px; letter-spacing: .06em; }
-    .reg-chip {
-      font-family: var(--font-code);
-      background: var(--bg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 500;
-      cursor: pointer; font-variant-numeric: tabular-nums;
-      transition: border-color .15s, color .15s;
-    }
-    .reg-chip:hover { border-color: var(--accent); color: #fff; }
-    .poke-mini { display: inline-flex; align-items: center; gap: 5px; }
-    .poke-mini input {
-      width: 62px; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 5px; padding: 3px 6px; font-family: var(--font-code); font-size: 11px; font-weight: 500;
-    }
-    .fpga-help-line {
-      width: 100%; font-size: 10.5px; color: var(--muted); font-weight: 400;
-      margin-top: 2px; line-height: 1.5;
-    }
-    .fpga-help-line code, #modal-content code {
-      font-family: var(--font-code); font-size: 10.5px; color: var(--hw);
-      background: rgba(210,168,255,.08); padding: 1px 5px; border-radius: 4px;
-    }
-
-    #bottom-split { flex: 1; min-height: 90px; display: flex; gap: 8px; overflow: hidden; }
-    #console-card {
-      flex: 1.6; min-width: 0; display: flex; flex-direction: column;
-      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
-      box-shadow: var(--shadow-1);
-    }
-    #vars-card {
-      flex: 0.85; min-width: 170px; max-width: 340px; display: flex; flex-direction: column;
-      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
-      box-shadow: var(--shadow-1);
-    }
-    .pane-hdr {
-      flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 5px 12px; font-family: var(--font-ui); font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em;
-      color: var(--fg-dim);
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
-    }
-    .pane-hdr > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
-    .pane-hdr-actions { display: flex; align-items: center; gap: 8px; }
-    #run-state { font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
-    #py-out, #vars-body {
-      flex: 1; min-height: 0; overflow-y: auto; padding: 9px 12px;
-      font-family: var(--font-code); font-size: 12.5px; font-weight: 400; line-height: 1.55;
-      white-space: pre-wrap; word-break: break-word;
-      -webkit-font-smoothing: antialiased;
-    }
-    #vars-body { color: var(--fg-dim); font-size: 12px; }
-    #input-row {
-      display: none; align-items: center; gap: 6px;
-      border-top: 1px solid var(--border); padding: 6px 10px; background: var(--panel);
-    }
-    #py-stdin {
-      flex: 1; background: var(--bg); color: var(--fg);
-      border: 1px solid var(--border); border-radius: var(--radius-sm);
-      padding: 5px 9px; font-family: var(--font-code); font-size: 12px; font-weight: 400; outline: none;
-    }
-    #py-stdin:focus { border-color: var(--accent); box-shadow: var(--ring); }
-
-    #modal-bg {
-      display: none; position: fixed; inset: 0; background: rgba(5,8,12,0.72);
-      -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-      z-index: 500; justify-content: center; align-items: center; padding: 12px;
-    }
-    #modal-box {
-      background: var(--panel); color: var(--fg); border: 1px solid var(--border-strong);
-      border-radius: 12px; max-width: 700px; width: 100%; padding: 16px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.65); max-height: 85dvh; overflow-y: auto;
-      font-family: var(--font-ui);
-    }
-    #modal-title { font-size: 14px; font-weight: 800; letter-spacing: .02em; display: inline-flex; align-items: center; gap: 8px; }
-    .help-sec {
-      border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 14px;
-      margin-bottom: 10px; background: var(--bg);
-    }
-    .help-sec h4 { margin: 0 0 6px 0; font-size: 12px; color: var(--accent); font-weight: 800; letter-spacing: .02em; }
-    .help-sec ul { margin: 4px 0 0 0; padding-left: 18px; }
-    .help-sec li { margin-bottom: 4px; color: var(--fg-dim); line-height: 1.5; }
-    .api-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
-    .api-table th, .api-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
-    .api-table th { background: var(--panel2); color: var(--accent); font-weight: 800; }
-    .api-table code { font-family: var(--font-code); color: var(--hw); font-weight: 500; }
-
-    @media (max-width: 720px) {
-      .btn span.lbl { display: none; }
-      #bottom-split { flex-direction: column; }
-      #vars-card { max-width: none; min-width: 0; flex: 0.7; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0f14">
+<title>SHRIKE-FI SKETCH STUDIO // Maker Edge Agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2358a6ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3'/%3E%3Crect x='9' y='9' width='6' height='6'/%3E%3Cpath d='M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3'/%3E%3C/svg%3E">
+<style>:root{--bg:#0b0f14;--bg-elev:#0f141b;--panel:#141a22;--panel2:#1b222c;--panel3:#232c38;--border:#28313d;--border-strong:#3a4656;--fg:#e6edf3;--fg-dim:#b4bfcb;--muted:#8793a1;--accent:#58a6ff;--accent-strong:#388bfd;--accent2:#3fb950;--warn:#d29922;--danger:#f85149;--line-hl:rgba(88,166,255,0.07);--err-bg:rgba(248,81,73,0.22);--kw:#ff7b72;--bi:#79c0ff;--hw:#d2a8ff;--str:#a5d6ff;--num:#79c0ff;--com:#7d8896;--radius:8px;--radius-sm:6px;--shadow-1:0 1px 2px rgba(0,0,0,.35);--shadow-2:0 6px 18px rgba(0,0,0,.45);--ring:0 0 0 3px rgba(88,166,255,.28);--font-ui:Inter,"Inter var","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;--font-code:"JetBrains Mono","Cascadia Code","Cascadia Mono","SF Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;}*{box-sizing:border-box;}html{color-scheme:dark;}body{margin:0;height:100dvh;background:radial-gradient(1200px 400px at 10% -10%,rgba(88,166,255,.07),transparent 60%),var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:12.5px;line-height:1.4;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;display:flex;flex-direction:column;overflow:hidden;}::selection{background:rgba(88,166,255,.35);}*{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent;}::-webkit-scrollbar{width:10px;height:10px;}::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:999px;border:2px solid transparent;background-clip:padding-box;}::-webkit-scrollbar-thumb:hover{background:#4b5a6e;background-clip:padding-box;border:2px solid transparent;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-corner{background:transparent;}.ic{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;}.ic-lg{width:18px;height:18px;}#toolbar{flex-shrink:0;background:linear-gradient(180deg,var(--panel) 0%,var(--bg-elev) 100%);border-bottom:1px solid var(--border);padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:var(--shadow-1);}.tb-left{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}.tb-sep{width:1px;height:20px;background:var(--border);margin:0 4px;}.brand{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;letter-spacing:0.08em;color:#f0f6fc;padding-right:4px;}.brand-logo{width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#388bfd 0%,#8957e5 100%);box-shadow:0 2px 8px rgba(56,139,253,.35),inset 0 1px 0 rgba(255,255,255,.25);}.badge{font-family:var(--font-code);font-size:9.5px;padding:2px 8px;border-radius:999px;background:rgba(88,166,255,.1);color:var(--accent);border:1px solid rgba(88,166,255,.35);font-weight:700;letter-spacing:.06em;}.btn{font-family:var(--font-ui);display:inline-flex;align-items:center;gap:6px;background:var(--panel2);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;font-size:11.5px;font-weight:600;letter-spacing:0.01em;cursor:pointer;line-height:1.2;white-space:nowrap;transition:background .15s,border-color .15s,transform .05s,box-shadow .15s;box-shadow:var(--shadow-1);}.btn:hover{border-color:var(--border-strong);background:var(--panel3);}.btn:active{transform:translateY(1px);}.btn:focus-visible,select:focus-visible,input:focus-visible,.tab:focus-visible,.sym-btn:focus-visible{outline:none;box-shadow:var(--ring);border-color:var(--accent);}.btn.active-tog{border-color:var(--accent2);color:var(--accent2);background:rgba(63,185,80,.1);}.btn-run{background:linear-gradient(180deg,#2ea043,#238636);color:#fff;border-color:#2ea043;font-weight:700;}.btn-run:hover{background:linear-gradient(180deg,#3fb950,#2ea043);border-color:#3fb950;}.btn-agent{background:linear-gradient(180deg,#388bfd,#1f6feb);color:#fff;border-color:#388bfd;font-weight:700;}.btn-agent:hover{background:linear-gradient(180deg,#58a6ff,#388bfd);border-color:#58a6ff;}.btn-stop{background:linear-gradient(180deg,#e5484d,#da3633);color:#fff;border-color:#f85149;font-weight:700;}.btn-stop:hover{background:linear-gradient(180deg,#f85149,#e5484d);}select{font-family:var(--font-ui);background:var(--bg-elev);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 8px;font-size:11.5px;font-weight:600;max-width:290px;cursor:pointer;}select:hover{border-color:var(--border-strong);}.status-cluster{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;}.status-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--bg-elev);border:1px solid var(--border);}.status-pill .ic{width:12px;height:12px;}#ws-status{font-weight:700;letter-spacing:.04em;}#tabbar{flex-shrink:0;background:var(--bg-elev);border-bottom:1px solid var(--border);padding:5px 12px 0;display:flex;align-items:flex-end;gap:3px;overflow-x:auto;}.tab{font-family:var(--font-code);background:transparent;color:var(--muted);border:1px solid transparent;border-bottom:none;border-radius:var(--radius-sm) var(--radius-sm) 0 0;padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:color .15s,background .15s;}.tab:hover{color:var(--fg);background:rgba(255,255,255,.03);}.tab.active{background:var(--bg);color:#f0f6fc;font-weight:700;border-color:var(--border);box-shadow:inset 0 2px 0 var(--accent);}.tab-x{color:var(--muted);font-weight:700;padding:0 2px;border-radius:4px;}.tab-x:hover{color:var(--danger);background:rgba(248,81,73,.12);}#agent-bar{flex-shrink:0;background:linear-gradient(180deg,#101722,#0e141d);border-bottom:1px solid var(--border);padding:8px 12px;display:flex;flex-direction:column;gap:7px;}.agent-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}.agent-tag{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-ui);font-size:10px;font-weight:800;letter-spacing:0.08em;padding:3px 8px;border-radius:5px;background:rgba(88,166,255,.12);color:var(--accent);border:1px solid rgba(88,166,255,.35);}.agent-tag .ic{width:12px;height:12px;}#agent-prompt{flex:1;min-width:220px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;font-family:var(--font-ui);font-size:12px;font-weight:500;outline:none;transition:border-color .15s,box-shadow .15s;}#agent-prompt::placeholder{color:#5f6b7a;}#agent-prompt:focus{border-color:var(--accent);box-shadow:var(--ring);}.intent-cats-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}.cat-select{background:var(--panel2);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px 7px;font-family:var(--font-ui);font-size:10.5px;font-weight:600;max-width:225px;}.cat-select:focus{border-color:var(--accent);outline:none;}.agent-slots{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.05em;}.slot-item{display:inline-flex;align-items:center;gap:4px;}.slot-item input{width:58px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-family:var(--font-code);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;}#agent-status{font-family:var(--font-ui);font-size:10.5px;color:var(--accent);font-weight:600;}#workspace{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;padding:8px 10px 10px;}#editor-card{height:52%;min-height:110px;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-2);}#split-resizer{flex-shrink:0;height:9px;cursor:row-resize;display:flex;align-items:center;justify-content:center;background:transparent;touch-action:none;user-select:none;}#split-resizer::before{content:"";width:56px;height:3px;border-radius:999px;background:var(--border-strong);transition:background .15s,width .15s;}#split-resizer:hover::before,#split-resizer.dragging::before{background:var(--accent);width:80px;}#subbar{flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--border);padding:5px 12px;font-size:11px;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}#active-file-label{display:inline-flex;align-items:center;gap:6px;color:var(--fg-dim);font-family:var(--font-code);font-weight:600;}.subbar-right{display:flex;align-items:center;gap:10px;}#cursor-info{font-family:var(--font-code);font-variant-numeric:tabular-nums;font-size:10.5px;}#symbar{flex-shrink:0;background:var(--bg-elev);border-bottom:1px solid var(--border);padding:4px 10px;display:flex;gap:5px;overflow-x:auto;align-items:center;}.sym-btn{background:var(--panel2);color:var(--fg-dim);border:1px solid var(--border);border-radius:5px;padding:2px 8px;font-family:var(--font-code);font-size:11px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s,background .15s;white-space:nowrap;}.sym-btn:hover{border-color:var(--accent);color:#fff;background:var(--panel3);}#editor-pane{flex:1;min-height:0;display:flex;position:relative;overflow:hidden;}#gutter{width:50px;background:var(--bg-elev);color:#566273;border-right:1px solid var(--border);padding:10px 8px 10px 2px;text-align:right;font-family:var(--font-code);font-size:13px;font-weight:400;line-height:1.6;overflow:hidden;white-space:pre;user-select:none;font-variant-numeric:tabular-nums;}#code-stack{flex:1;position:relative;overflow:hidden;background:var(--bg);}#py-highlight,#py-code{position:absolute;inset:0;margin:0;padding:10px 14px;font-family:var(--font-code);font-size:13px;font-weight:400;line-height:1.6;letter-spacing:0;font-variant-ligatures:none;white-space:pre;overflow:auto;border:none;outline:none;tab-size:4;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}#py-highlight{color:var(--fg);pointer-events:none;z-index:1;background:var(--bg);}#py-code{background:transparent;color:transparent;caret-color:var(--accent);resize:none;z-index:2;user-select:text;}.line-box{display:inline-block;width:100%;min-height:1.6em;}.cur-line{background:var(--line-hl);}.lint-line{background:rgba(210,153,34,0.14);box-shadow:inset 2px 0 0 var(--warn);}.err-line{background:var(--err-bg);box-shadow:inset 2px 0 0 var(--danger);}.tok-kw{color:var(--kw);}.tok-bi{color:var(--bi);}.tok-hw{color:var(--hw);}.tok-str{color:var(--str);}.tok-num{color:var(--num);}.tok-com{color:var(--com);font-style:italic;}#lint-bar{flex-shrink:0;background:var(--panel);border-top:1px solid var(--border);padding:4px 12px;font-family:var(--font-ui);font-size:11px;font-weight:600;color:var(--accent2);max-height:54px;overflow-y:auto;white-space:pre-wrap;}#lint-bar.has-issues{background:rgba(210,153,34,0.1);color:#e3b341;border-top-color:var(--warn);}#lower-pane{flex:1;min-height:110px;display:flex;flex-direction:column;gap:6px;overflow:hidden;}#fpga-strip{flex-shrink:0;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:7px 12px;font-size:11px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:var(--shadow-1);}.reg-grid{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}.reg-grid strong{display:inline-flex;align-items:center;gap:5px;letter-spacing:.06em;}.reg-chip{font-family:var(--font-code);background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:2px 7px;font-size:11px;font-weight:500;cursor:pointer;font-variant-numeric:tabular-nums;transition:border-color .15s,color .15s;}.reg-chip:hover{border-color:var(--accent);color:#fff;}.poke-mini{display:inline-flex;align-items:center;gap:5px;}.poke-mini input{width:62px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-family:var(--font-code);font-size:11px;font-weight:500;}.fpga-help-line{width:100%;font-size:10.5px;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.5;}.fpga-help-line code,#modal-content code{font-family:var(--font-code);font-size:10.5px;color:var(--hw);background:rgba(210,168,255,.08);padding:1px 5px;border-radius:4px;}#bottom-split{flex:1;min-height:90px;display:flex;gap:8px;overflow:hidden;}#console-card{flex:1.6;min-width:0;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-1);}#vars-card{flex:0.85;min-width:170px;max-width:340px;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-1);}.pane-hdr{flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--border);padding:5px 12px;font-family:var(--font-ui);font-size:10.5px;font-weight:800;letter-spacing:0.1em;color:var(--fg-dim);display:flex;justify-content:space-between;align-items:center;gap:6px;}.pane-hdr>span:first-child{display:inline-flex;align-items:center;gap:6px;}.pane-hdr-actions{display:flex;align-items:center;gap:8px;}#run-state{font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;}#py-out,#vars-body{flex:1;min-height:0;overflow-y:auto;padding:9px 12px;font-family:var(--font-code);font-size:12.5px;font-weight:400;line-height:1.55;white-space:pre-wrap;word-break:break-word;-webkit-font-smoothing:antialiased;}#vars-body{color:var(--fg-dim);font-size:12px;}#input-row{display:none;align-items:center;gap:6px;border-top:1px solid var(--border);padding:6px 10px;background:var(--panel);}#py-stdin{flex:1;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 9px;font-family:var(--font-code);font-size:12px;font-weight:400;outline:none;}#py-stdin:focus{border-color:var(--accent);box-shadow:var(--ring);}#modal-bg{display:none;position:fixed;inset:0;background:rgba(5,8,12,0.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:500;justify-content:center;align-items:center;padding:12px;}#modal-box{background:var(--panel);color:var(--fg);border:1px solid var(--border-strong);border-radius:12px;max-width:700px;width:100%;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.65);max-height:85dvh;overflow-y:auto;font-family:var(--font-ui);}#modal-title{font-size:14px;font-weight:800;letter-spacing:.02em;display:inline-flex;align-items:center;gap:8px;}.help-sec{border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;margin-bottom:10px;background:var(--bg);}.help-sec h4{margin:0 0 6px 0;font-size:12px;color:var(--accent);font-weight:800;letter-spacing:.02em;}.help-sec ul{margin:4px 0 0 0;padding-left:18px;}.help-sec li{margin-bottom:4px;color:var(--fg-dim);line-height:1.5;}.api-table{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px;}.api-table th,.api-table td{border:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top;}.api-table th{background:var(--panel2);color:var(--accent);font-weight:800;}.api-table code{font-family:var(--font-code);color:var(--hw);font-weight:500;}#fpga-strip{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;max-height:50%;overflow-y:auto;padding:8px 12px 10px;}.fpga-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}.fpga-title{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-weight:800;letter-spacing:.08em;font-size:11px;}.fpga-sub{color:var(--muted);font-weight:500;letter-spacing:0;font-size:10.5px;}.fpga-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}.live{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--muted);padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--bg);}.live i{width:7px;height:7px;border-radius:50%;background:#566273;}.live.on{color:var(--accent2);border-color:rgba(63,185,80,.4);}.live.on i{background:var(--accent2);animation:livepulse 1.4s infinite;}@keyframes livepulse{0%{box-shadow:0 0 0 0 rgba(63,185,80,.6);}70%{box-shadow:0 0 0 7px rgba(63,185,80,0);}100%{box-shadow:0 0 0 0 rgba(63,185,80,0);}}#fpga-body{display:flex;flex-direction:column;gap:8px;}#fpga-strip.collapsed #fpga-body{display:none;}.chev{transition:transform .2s;}#fpga-strip.collapsed .chev{transform:rotate(180deg);}.reg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}.reg-card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:7px 8px 6px;cursor:pointer;outline:none;transition:border-color .15s,transform .12s,box-shadow .15s,background .15s;}.reg-card:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.4);background:#0e141c;}.reg-card:focus-visible{box-shadow:var(--ring);border-color:var(--accent);}.reg-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset,0 4px 14px rgba(88,166,255,.15);background:rgba(88,166,255,.06);}.reg-card.flash{animation:regflash .8s ease-out;}@keyframes regflash{0%{background:rgba(210,153,34,.38);}100%{background:var(--bg);}}.reg-top{display:flex;align-items:baseline;justify-content:space-between;}.reg-name{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--muted);}.reg-card.selected .reg-name{color:var(--accent);}.reg-hex{font-family:var(--font-code);font-size:15px;font-weight:700;color:#f0f6fc;font-variant-numeric:tabular-nums;}.reg-bits{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:6px 0 5px;}.bit{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 0 2px;min-width:0;background:var(--panel2);border:1px solid var(--border);border-radius:5px;color:var(--muted);cursor:pointer;font-family:var(--font-code);line-height:1.1;transition:transform .1s,border-color .15s,background .15s,box-shadow .15s;}.bit .bd{font-size:12px;font-weight:700;}.bit .bi{font-size:8px;opacity:.7;}.bit:hover{border-color:var(--accent);color:#fff;transform:scale(1.14);z-index:1;}.bit.on{background:rgba(63,185,80,.18);border-color:rgba(63,185,80,.65);color:#56d364;box-shadow:0 0 8px rgba(63,185,80,.35);}.reg-foot{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-family:var(--font-code);}.reg-sel{display:none;color:var(--accent);font-weight:700;letter-spacing:.06em;font-family:var(--font-ui);}.reg-card.selected .reg-sel{display:inline;}#reg-editor{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);}.ed-label{font-size:11px;font-weight:700;color:var(--fg-dim);}#poke-reg{max-width:none;}#poke-val{width:150px;background:var(--bg-elev);color:var(--fg);border:1px solid var(--border);border-radius:5px;padding:4px 7px;font-family:var(--font-code);font-size:11.5px;font-weight:500;}#poke-preview{font-family:var(--font-code);font-size:11px;color:var(--muted);min-width:130px;font-variant-numeric:tabular-nums;}#poke-preview.bad{color:var(--danger);}.ed-sep{width:1px;height:18px;background:var(--border);margin:0 4px;}#reg-quick{display:inline-flex;gap:4px;flex-wrap:wrap;}.chip-btn{background:var(--panel2);color:var(--fg-dim);border:1px solid var(--border);border-radius:5px;padding:3px 8px;font-family:var(--font-code);font-size:11px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s,background .15s;}.chip-btn:hover{border-color:var(--accent);color:#fff;background:var(--panel3);}#fpga-tip{display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--fg-dim);line-height:1.5;padding:6px 10px;border-radius:var(--radius-sm);background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.18);min-height:32px;}#fpga-tip .ic{margin-top:2px;color:var(--accent);}#fpga-tip.warn{background:rgba(210,153,34,.1);border-color:rgba(210,153,34,.4);color:#e3b341;}#fpga-tip.warn .ic{color:#e3b341;}#fpga-tip code,#fpga-tip b{font-family:var(--font-code);color:var(--fg);}.bits-legend{display:flex;gap:4px;font-family:var(--font-code);font-size:11px;margin:6px 0;}.bits-legend span{flex:1;text-align:center;padding:3px 0;border:1px solid var(--border);border-radius:4px;background:var(--bg-elev);}#main-tabs{flex-shrink:0;display:flex;gap:2px;padding:0 12px;background:var(--bg-elev);border-bottom:1px solid var(--border);overflow-x:auto;}.mtab{position:relative;display:inline-flex;align-items:center;gap:8px;padding:10px 18px 9px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--muted);font-family:var(--font-ui);font-size:11.5px;font-weight:800;letter-spacing:.1em;cursor:pointer;white-space:nowrap;transition:color .15s,background .15s,border-color .15s;}.mtab:hover{color:var(--fg);background:rgba(255,255,255,.03);}.mtab:focus-visible{outline:none;box-shadow:inset 0 0 0 2px rgba(88,166,255,.5);}.mtab.active{color:#f0f6fc;border-bottom-color:var(--accent);background:linear-gradient(180deg,transparent,rgba(88,166,255,.07));}.mtab.active .ic{color:var(--accent);}.mt-dot{display:none;width:7px;height:7px;border-radius:50%;}.mtab.running .mt-dot{display:inline-block;background:var(--warn);--dot-glow:rgba(210,153,34,.6);animation:dotpulse 1.2s infinite;}.mtab.live .mt-dot{display:inline-block;background:var(--accent2);--dot-glow:rgba(63,185,80,.6);animation:dotpulse 1.4s infinite;}@keyframes dotpulse{0%{box-shadow:0 0 0 0 var(--dot-glow);}70%{box-shadow:0 0 0 7px transparent;}100%{box-shadow:0 0 0 0 transparent;}}#panes{flex:1;min-height:0;display:flex;flex-direction:column;}.pane{display:none;flex:1;min-height:0;flex-direction:column;gap:8px;padding:8px 10px 10px;animation:paneIn .18s ease-out;}.pane.active{display:flex;}@keyframes paneIn{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:none;}}#pane-build{gap:8px;}#pane-build #agent-bar{border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;flex-shrink:0;}#pane-build #tabbar{background:transparent;border-bottom:none;padding:0 4px;}#pane-build #editor-card{flex:1.25;height:auto;min-height:130px;}#pane-build #bottom-split{flex:1;min-height:100px;}#build-help{flex:0 0 auto;max-height:34%;overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);}#build-help summary{cursor:pointer;padding:7px 11px;color:var(--fg-dim);font-weight:800;letter-spacing:.06em;}#build-help[open]{flex:1 1 auto;min-height:0;}#build-help .help-wrap{padding:0 10px 12px;}#agent-bar.collapsed .intent-cats-row,#agent-bar.collapsed .agent-slots{display:none;}#agent-bar.collapsed .chev{transform:rotate(180deg);}#pane-fpga #fpga-strip{max-height:none;flex:1;overflow-y:auto;padding:12px 14px 14px;gap:12px;}#pane-fpga .reg-cards{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;}#pane-fpga .reg-card{padding:10px 11px 9px;}#pane-fpga .reg-hex{font-size:19px;}#pane-fpga .reg-bits{gap:4px;margin:9px 0 7px;}#pane-fpga .bit{padding:6px 0 4px;}#pane-fpga .bit .bd{font-size:14px;}#pane-fpga .bit .bi{font-size:9px;}.help-wrap{flex:1;min-height:0;overflow-y:auto;padding:0 6px 24px;scroll-behavior:smooth;}.help-inner{max-width:940px;margin:0 auto;}.help-nav{position:sticky;top:0;z-index:3;display:flex;gap:6px;flex-wrap:wrap;padding:8px 0 10px;margin-bottom:4px;background:linear-gradient(180deg,var(--bg) 70%,transparent);}.help-nav a{cursor:pointer;font-size:11px;font-weight:700;color:var(--fg-dim);padding:4px 11px;border-radius:999px;border:1px solid var(--border);background:var(--panel);transition:border-color .15s,color .15s;}.help-nav a:hover{border-color:var(--accent);color:#fff;}.help-inner .help-sec{padding:14px 16px;scroll-margin-top:54px;}.help-inner .help-sec h4{font-size:13px;margin-bottom:8px;}.help-inner .help-sec p{margin:0 0 8px;color:var(--fg-dim);line-height:1.6;}.help-inner .help-sec code,.kbd{font-family:var(--font-code);font-size:11px;color:var(--hw);background:rgba(210,153,34,0);background:rgba(210,168,255,.08);padding:1px 6px;border-radius:4px;}.kbd{color:var(--fg);background:var(--panel3);border:1px solid var(--border-strong);border-bottom-width:2px;}.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:8px;}.help-card{border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;background:var(--bg-elev);cursor:pointer;transition:border-color .15s,transform .12s;}.help-card:hover{border-color:var(--accent);transform:translateY(-1px);}.help-card b{display:flex;align-items:center;gap:7px;color:var(--fg);font-size:12px;margin-bottom:4px;letter-spacing:.04em;}.help-card span{color:var(--muted);font-size:11.5px;line-height:1.5;}.tbl-scroll{overflow-x:auto;}.err-goto{margin:4px 0 6px;}#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);background:var(--panel3);color:var(--fg);border:1px solid var(--border-strong);border-radius:999px;padding:7px 16px;font-size:12px;font-weight:600;box-shadow:var(--shadow-2);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:600;}#toast.show{opacity:1;transform:translate(-50%,0);}#toast.bad{border-color:var(--danger);color:#ff9b95;}@media (max-width:720px){.btn span.lbl{display:none;}#bottom-split{flex-direction:column;}#vars-card{max-width:none;min-width:0;flex:0.7;}}</style>
 </head>
 <body>
-  <!-- Inline SVG icon sprite (Lucide-style, stroke = currentColor) -->
-  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <defs>
-      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
-      <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
-      <symbol id="i-square" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
-      <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></symbol>
-      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
-      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
-      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
-      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></symbol>
-      <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
-      <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
-      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
-      <symbol id="i-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
-      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
-      <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></symbol>
-      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></symbol>
-      <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
-      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></symbol>
-      <symbol id="i-variable" viewBox="0 0 24 24"><path d="M8 21s-4-3-4-9 4-9 4-9"/><path d="M16 3s4 3 4 9-4 9-4 9"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></symbol>
-    </defs>
-  </svg>
 
-  <div id="toolbar">
-    <div class="tb-left">
-      <div class="brand">
-        <span class="brand-logo"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-cpu"/></svg></span>
-        <span>SKETCH STUDIO</span>
-        <span class="badge">SHRIKE-FI</span>
-      </div>
-      <span class="tb-sep"></span>
-      <button id="btn-run" class="btn btn-run" type="button" title="Execute active sketch on Shrike-Fi ESP32-S3 (Ctrl+Enter)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Run Sketch</span></button>
-      <button id="btn-stop" class="btn btn-stop" type="button" title="Interrupt and stop a running sketch immediately"><svg class="ic" aria-hidden="true"><use href="#i-square"/></svg><span class="lbl">Stop</span></button>
-      <span class="tb-sep"></span>
-      <button id="btn-save" class="btn" type="button" title="Save active sketch to Shrike-Fi LittleFS flash (Ctrl+S)"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="lbl">Save</span></button>
-      <button id="btn-load" class="btn" type="button" title="List and load .py sketches stored on LittleFS"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Load FS</span></button>
-      <button id="btn-export" class="btn" type="button" title="Download active sketch as a .py file to your device"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span class="lbl">Export Sketch</span></button>
-      <button id="btn-clear" class="btn" type="button" title="Clear the Sketch Console output and line error highlight"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="lbl">Clear</span></button>
-      <button id="btn-help" class="btn" type="button" title="Open guide on FPGA registers, Studio features, API reference, and debugging"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span class="lbl">Help</span></button>
-      <select id="samples" title="Load a real hardware/network example sketch into the editor">
-        <option value="">-- Shrike-Fi Sketch Library --</option>
-        <optgroup label="Wi-Fi, Real HTTP GET / POST &amp; JSON">
-          <option value="wifi_connect_sta">Wi-Fi STA Connect, IP &amp; SSID Scan</option>
-          <option value="wifi_http_get_live">Real HTTP GET (httpbin) + JSON Extract</option>
-          <option value="wifi_http_post_live">Real HTTP POST Sensor/FPGA + JSON Extract</option>
-          <option value="wifi_net_check">AP/STA Status, Clients &amp; Scan</option>
-        </optgroup>
-        <optgroup label="IR Blaster: Atomberg Fan &amp; AC">
-          <option value="ir_atomberg_fan">IR Blaster: Atomberg Fan (38kHz Frame)</option>
-          <option value="ir_ac_controller">IR Blaster: Split AC + FPGA Reg Log</option>
-        </optgroup>
-        <optgroup label="GPIO, PWM &amp; Actuators">
-          <option value="gpio_control_all">GPIO, Pull-Up &amp; Soft PWM Sketch</option>
-          <option value="led_blink">LED Blink Sketch (Custom Pin)</option>
-          <option value="led_sos">Morse SOS Beacon Sketch</option>
-          <option value="pwm_led_dimmer">Hardware PWM LED / Motor Sketch</option>
-          <option value="buzzer_active">Active Buzzer Alert Sketch</option>
-          <option value="buzzer_tone">Passive Buzzer Tone Sketch</option>
-          <option value="led_bar_chaser">Multi-Pin LED Bar Chaser Sketch</option>
-        </optgroup>
-        <optgroup label="Sensors, I2C &amp; OLED">
-          <option value="oled_hello">OLED Telemetry (SDA=7, SCL=6)</option>
-          <option value="temp_oled">Temp &amp; Pin Poll -&gt; OLED Sketch</option>
-          <option value="sensor_alert">Sensor Trigger -&gt; LED &amp; Buzzer</option>
-          <option value="btn_oled">Pull-Up Button -&gt; OLED Status</option>
-          <option value="dual_button_counter">Two-Button Up/Down Counter</option>
-          <option value="oled_bar_graph">OLED Live Bar Graph (ADC / Pin)</option>
-          <option value="oled_radar_ping">OLED Sensor Sweep &amp; Pulse Logger</option>
-          <option value="adc_i2c_probe">ADC Analog &amp; I2C Bus Scanner</option>
-        </optgroup>
-        <optgroup label="FPGA &amp; Algorithms">
-          <option value="fpga_sweep">FPGA Register Sweep Sketch</option>
-          <option value="fpga_bits">FPGA Bitmask &amp; Block Write</option>
-          <option value="fpga_gpio_bridge">Pin Input -&gt; FPGA Bits &amp; OLED</option>
-          <option value="fpga_pattern_seq">FPGA Step Sequencer &amp; OLED</option>
-          <option value="fpga_pwm_servo_gen">FPGA Register Duty Sweep &amp; OLED</option>
-          <option value="fib">Fibonacci Recursion Sketch</option>
-          <option value="fizz">FizzBuzz &amp; Lists Sketch</option>
-          <option value="dict">Dicts &amp; Strings Sketch</option>
-        </optgroup>
-      </select>
-    </div>
-    <div class="status-cluster">
-      <span class="status-pill"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span id="net-info">IP: --</span></span>
-      <span class="status-pill"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span id="run-stats">0ms</span></span>
-      <strong id="ws-status" style="color:#f85149;">LINK: DOWN</strong>
-    </div>
-  </div>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+<symbol id="i-square" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></symbol>
+<symbol id="i-variable" viewBox="0 0 24 24"><path d="M8 21s-4-3-4-9 4-9 4-9"/><path d="M16 3s4 3 4 9-4 9-4 9"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></symbol>
+</defs>
+</svg>
 
-  <div id="agent-bar">
-    <div class="agent-top">
-      <span class="agent-tag"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg>MAKER AGENT</span>
-      <input id="agent-prompt" type="text" placeholder="Chain real steps with 'then', e.g. 'connect ssid Airtel_fran_9544 pass secret then http get then show temp and fpga reg 0 on oled sda 7 scl 6'">
-      <button id="btn-agent-build" class="btn btn-agent" type="button" title="Build Python sketch from prompt or selected intent"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg><span class="lbl">Build Sketch</span></button>
-      <button id="btn-agent-run" class="btn btn-run" type="button" title="Build Python sketch and run immediately"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Build &amp; Run</span></button>
-      <span id="agent-status">Mode: Real Hardware &amp; HTTP Agent</span>
-    </div>
+<div id="toolbar">
+<div class="tb-left">
+<div class="brand">
+<span class="brand-logo"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-cpu"/></svg></span>
+<span>SKETCH STUDIO</span>
+<span class="badge">SHRIKE-FI</span>
+</div>
+<span class="tb-sep"></span>
+<button id="btn-run" class="btn btn-run" type="button" title="Execute active sketch on Shrike-Fi ESP32-S3 (Ctrl+Enter)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Run Sketch</span></button>
+<button id="btn-stop" class="btn btn-stop" type="button" title="Interrupt and stop a running sketch immediately"><svg class="ic" aria-hidden="true"><use href="#i-square"/></svg><span class="lbl">Stop</span></button>
+<span class="tb-sep"></span>
+<button id="btn-save" class="btn" type="button" title="Save active sketch to Shrike-Fi LittleFS flash (Ctrl+S)"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="lbl">Save</span></button>
+<button id="btn-load" class="btn" type="button" title="List and load .py sketches stored on LittleFS"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Load FS</span></button>
+<button id="btn-export" class="btn" type="button" title="Download active sketch as a .py file to your device"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span class="lbl">Export Sketch</span></button>
+<button id="btn-clear" class="btn" type="button" title="Clear the Sketch Console output and line error highlight"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span class="lbl">Clear</span></button>
+<select id="samples" title="Load a real hardware/network example sketch into the editor">
+<option value="">-- Shrike-Fi Sketch Library --</option>
+<optgroup label="Wi-Fi, Real HTTP GET / POST &amp; JSON">
+<option value="wifi_connect_sta">Wi-Fi STA Connect, IP &amp; SSID Scan</option>
+<option value="wifi_http_get_live">Real HTTP GET (httpbin) + JSON Extract</option>
+<option value="wifi_http_post_live">Real HTTP POST Sensor/FPGA + JSON Extract</option>
+<option value="wifi_net_check">AP/STA Status, Clients &amp; Scan</option>
+</optgroup>
+<optgroup label="IR Blaster: Atomberg Fan &amp; AC">
+<option value="ir_atomberg_fan">IR Blaster: Atomberg Fan (38kHz Frame)</option>
+<option value="ir_ac_controller">IR Blaster: Split AC + FPGA Reg Log</option>
+</optgroup>
+<optgroup label="GPIO, PWM &amp; Actuators">
+<option value="gpio_control_all">GPIO, Pull-Up &amp; Soft PWM Sketch</option>
+<option value="led_blink">LED Blink Sketch (Custom Pin)</option>
+<option value="led_sos">Morse SOS Beacon Sketch</option>
+<option value="pwm_led_dimmer">Hardware PWM LED / Motor Sketch</option>
+<option value="buzzer_active">Active Buzzer Alert Sketch</option>
+<option value="buzzer_tone">Passive Buzzer Tone Sketch</option>
+<option value="led_bar_chaser">Multi-Pin LED Bar Chaser Sketch</option>
+</optgroup>
+<optgroup label="Sensors, I2C &amp; OLED">
+<option value="oled_hello">OLED Telemetry (SDA=7, SCL=6)</option>
+<option value="temp_oled">Temp &amp; Pin Poll -&gt; OLED Sketch</option>
+<option value="sensor_alert">Sensor Trigger -&gt; LED &amp; Buzzer</option>
+<option value="btn_oled">Pull-Up Button -&gt; OLED Status</option>
+<option value="dual_button_counter">Two-Button Up/Down Counter</option>
+<option value="oled_bar_graph">OLED Live Bar Graph (ADC / Pin)</option>
+<option value="oled_radar_ping">OLED Sensor Sweep &amp; Pulse Logger</option>
+<option value="adc_i2c_probe">ADC Analog &amp; I2C Bus Scanner</option>
+</optgroup>
+<optgroup label="FPGA &amp; Algorithms">
+<option value="fpga_sweep">FPGA Register Sweep Sketch</option>
+<option value="fpga_bits">FPGA Bitmask &amp; Block Write</option>
+<option value="fpga_gpio_bridge">Pin Input -&gt; FPGA Bits &amp; OLED</option>
+<option value="fpga_pattern_seq">FPGA Step Sequencer &amp; OLED</option>
+<option value="fpga_pwm_servo_gen">FPGA Register Duty Sweep &amp; OLED</option>
+<option value="fib">Fibonacci Recursion Sketch</option>
+<option value="fizz">FizzBuzz &amp; Lists Sketch</option>
+<option value="dict">Dicts &amp; Strings Sketch</option>
+</optgroup>
+</select>
+</div>
+<div class="status-cluster">
+<span class="status-pill"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span id="net-info">IP: --</span></span>
+<span class="status-pill"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span id="run-stats">0ms</span></span>
+<strong id="ws-status" style="color:#f85149;">LINK: DOWN</strong>
+</div>
+</div>
 
-    <div class="intent-cats-row" id="intent-cats-row">
-      <select id="cat-gpio" class="cat-select" title="GPIO, Relay, Buzzer, LED & PWM control">
-        <option value="">[1. GPIO &amp; Actuators]</option>
-        <option value="gpio_blink">Blink LED / Relay on OUT PIN</option>
-        <option value="gpio_pulse_pattern">Pulse Actuator on OUT PIN</option>
-        <option value="pwm_servo_led">PWM Output on OUT PIN</option>
-        <option value="buzzer_square">Passive Buzzer Tone on OUT PIN</option>
-      </select>
+<nav id="main-tabs" role="tablist" aria-label="Studio sections">
+<button id="mtab-build" class="mtab active" type="button" role="tab" aria-selected="true" aria-controls="pane-build" data-tab="build"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg>BUILD<i class="mt-dot"></i></button>
+<button id="mtab-fpga" class="mtab" type="button" role="tab" aria-selected="false" aria-controls="pane-fpga" data-tab="fpga"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>FPGA<i class="mt-dot"></i></button>
+</nav>
 
-      <select id="cat-sensors" class="cat-select" title="Ultrasonic, IR obstacle/beam, PIR motion, ADC & Temp sensors">
-        <option value="">[2. Sensors: US / IR / PIR / ADC]</option>
-        <option value="ultrasonic_ping">Ultrasonic Echo Ping (AUX TRIG / IN ECHO)</option>
-        <option value="ir_obstacle">IR Obstacle Sensor Read (IN PIN)</option>
-        <option value="pir_motion">PIR Motion Detector Poll (IN PIN)</option>
-        <option value="adc_analog_read">ADC Analog Read (IN PIN)</option>
-        <option value="chip_temp_read">Read ESP32-S3 Chip Temp</option>
-      </select>
+<main id="panes">
+<section id="pane-build" class="pane active" role="tabpanel" aria-labelledby="mtab-build">
+<div id="agent-bar">
+<div class="agent-top">
+<span class="agent-tag"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg>MAKER AGENT</span>
+<input id="agent-prompt" type="text" placeholder="Chain real steps with 'then', e.g. 'connect ssid Airtel_fran_9544 pass secret then http get then show temp and fpga reg 0 on oled sda 7 scl 6'">
+<button id="btn-agent-build" class="btn btn-agent" type="button" title="Build Python sketch from prompt or selected intent"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg><span class="lbl">Build Sketch</span></button>
+<button id="btn-agent-run" class="btn btn-run" type="button" title="Build Python sketch and run immediately"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Build &amp; Run</span></button>
+<span id="agent-status">Mode: Real Hardware &amp; HTTP Agent</span>
+<button id="btn-agent-collapse" class="btn" type="button" title="Show or hide the preset menus and pin slots"><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+</div>
 
-      <select id="cat-ext" class="cat-select" title="OLED display, I2C bus scan & external camera/trigger pins">
-        <option value="">[3. OLED, I2C &amp; Trigger]</option>
-        <option value="oled_telemetry">OLED Status Card (Temp + FPGA Reg)</option>
-        <option value="oled_bar">OLED Bar Graph from ADC (IN PIN)</option>
-        <option value="i2c_bus_scan">Scan I2C Bus on SDA / SCL</option>
-        <option value="ext_pin_trigger">Pulse External Trigger Pin (OUT PIN)</option>
-      </select>
+<div class="intent-cats-row" id="intent-cats-row">
+<select id="cat-gpio" class="cat-select" title="GPIO, Relay, Buzzer, LED & PWM control">
+<option value="">[1. GPIO &amp; Actuators]</option>
+<option value="gpio_blink">Blink LED / Relay on OUT PIN</option>
+<option value="gpio_pulse_pattern">Pulse Actuator on OUT PIN</option>
+<option value="pwm_servo_led">PWM Output on OUT PIN</option>
+<option value="buzzer_square">Passive Buzzer Tone on OUT PIN</option>
+</select>
 
-      <select id="cat-fpga" class="cat-select" title="FPGA SPI registers, bitmasks, block writes & sequencers">
-        <option value="">[4. FPGA Regs &amp; Logic]</option>
-        <option value="fpga_poke_reg">Poke Byte to FPGA Register</option>
-        <option value="fpga_bitmask">Set &amp; Clear Bitmask on FPGA Reg</option>
-        <option value="fpga_seq_sweep">FPGA Byte Sequencer &amp; Readback</option>
-      </select>
+<select id="cat-sensors" class="cat-select" title="Ultrasonic, IR obstacle/beam, PIR motion, ADC & Temp sensors">
+<option value="">[2. Sensors: US / IR / PIR / ADC]</option>
+<option value="ultrasonic_ping">Ultrasonic Echo Ping (AUX TRIG / IN ECHO)</option>
+<option value="ir_obstacle">IR Obstacle Sensor Read (IN PIN)</option>
+<option value="pir_motion">PIR Motion Detector Poll (IN PIN)</option>
+<option value="adc_analog_read">ADC Analog Read (IN PIN)</option>
+<option value="chip_temp_read">Read ESP32-S3 Chip Temp</option>
+</select>
 
-      <select id="cat-net" class="cat-select" title="Wi-Fi STA connect, real HTTP GET/POST & json.get">
-        <option value="">[5. Wi-Fi &amp; Real HTTP]</option>
-        <option value="wifi_status_scan">Wi-Fi IP, Clients &amp; SSID Scan</option>
-        <option value="wifi_connect_sta">Wi-Fi STA Connect (SSID / Pass)</option>
-        <option value="http_get_live">Real HTTP GET + json.get</option>
-        <option value="http_post_live">Real HTTP POST Telemetry + json.get</option>
-      </select>
+<select id="cat-ext" class="cat-select" title="OLED display, I2C bus scan & external camera/trigger pins">
+<option value="">[3. OLED, I2C &amp; Trigger]</option>
+<option value="oled_telemetry">OLED Status Card (Temp + FPGA Reg)</option>
+<option value="oled_bar">OLED Bar Graph from ADC (IN PIN)</option>
+<option value="i2c_bus_scan">Scan I2C Bus on SDA / SCL</option>
+<option value="ext_pin_trigger">Pulse External Trigger Pin (OUT PIN)</option>
+</select>
 
-      <select id="cat-ir" class="cat-select" title="IR blaster control for Atomberg fans and ACs">
-        <option value="">[6. IR Blaster: Fan &amp; AC]</option>
-        <option value="ir_atomberg_fan_cmd">Atomberg Fan IR Frame (OUT PIN)</option>
-        <option value="ir_ac_cmd">AC IR Frame + FPGA Log (OUT PIN)</option>
-      </select>
+<select id="cat-fpga" class="cat-select" title="FPGA SPI registers, bitmasks, block writes & sequencers">
+<option value="">[4. FPGA Regs &amp; Logic]</option>
+<option value="fpga_poke_reg">Poke Byte to FPGA Register</option>
+<option value="fpga_bitmask">Set &amp; Clear Bitmask on FPGA Reg</option>
+<option value="fpga_seq_sweep">FPGA Byte Sequencer &amp; Readback</option>
+</select>
 
-      <select id="cat-auto" class="cat-select" title="Chained real hardware & network workflows">
-        <option value="">[7. Automation Chains]</option>
-        <option value="chain_ir_alarm_oled">IR Sensor -&gt; Buzzer Pulse -&gt; OLED</option>
-        <option value="chain_us_fpga_oled">Ultrasonic Ping -&gt; FPGA Reg -&gt; OLED</option>
-        <option value="chain_wifi_post_oled">Wi-Fi Connect -&gt; HTTP POST -&gt; OLED</option>
-        <option value="chain_temp_ac_fpga">Chip Temp -&gt; AC IR Frame -&gt; FPGA</option>
-      </select>
-    </div>
+<select id="cat-net" class="cat-select" title="Wi-Fi STA connect, real HTTP GET/POST & json.get">
+<option value="">[5. Wi-Fi &amp; Real HTTP]</option>
+<option value="wifi_status_scan">Wi-Fi IP, Clients &amp; SSID Scan</option>
+<option value="wifi_connect_sta">Wi-Fi STA Connect (SSID / Pass)</option>
+<option value="http_get_live">Real HTTP GET + json.get</option>
+<option value="http_post_live">Real HTTP POST Telemetry + json.get</option>
+</select>
 
-    <div class="agent-slots">
-      <span class="slot-item" title="Primary output GPIO (LED / buzzer / PWM / relay / IR LED)">OUT<input id="slot-pin" type="text" value="21"></span>
-      <span class="slot-item" title="Primary input GPIO (button / IR / PIR / ADC / ultrasonic echo)">IN<input id="slot-inpin" type="text" value="4"></span>
-      <span class="slot-item" title="Secondary pin (ultrasonic TRIG or second GPIO)">AUX<input id="slot-auxpin" type="text" value="5"></span>
-      <span class="slot-item" title="I2C / OLED SDA GPIO">SDA<input id="slot-sda" type="text" value="7"></span>
-      <span class="slot-item" title="I2C / OLED SCL GPIO">SCL<input id="slot-scl" type="text" value="6"></span>
-      <span class="slot-item" title="FPGA register (0..7)">REG<input id="slot-reg" type="text" value="0"></span>
-      <span class="slot-item" title="Byte value, PWM duty, or bitmask">VAL<input id="slot-val" type="text" value="0xA5"></span>
-      <span class="slot-item" title="Loop count / repeats">CNT<input id="slot-cnt" type="text" value="4"></span>
-    </div>
-  </div>
+<select id="cat-ir" class="cat-select" title="IR blaster control for Atomberg fans and ACs">
+<option value="">[6. IR Blaster: Fan &amp; AC]</option>
+<option value="ir_atomberg_fan_cmd">Atomberg Fan IR Frame (OUT PIN)</option>
+<option value="ir_ac_cmd">AC IR Frame + FPGA Log (OUT PIN)</option>
+</select>
 
-  <div id="tabbar"></div>
+<select id="cat-auto" class="cat-select" title="Chained real hardware & network workflows">
+<option value="">[7. Automation Chains]</option>
+<option value="chain_ir_alarm_oled">IR Sensor -&gt; Buzzer Pulse -&gt; OLED</option>
+<option value="chain_us_fpga_oled">Ultrasonic Ping -&gt; FPGA Reg -&gt; OLED</option>
+<option value="chain_wifi_post_oled">Wi-Fi Connect -&gt; HTTP POST -&gt; OLED</option>
+<option value="chain_temp_ac_fpga">Chip Temp -&gt; AC IR Frame -&gt; FPGA</option>
+</select>
+</div>
 
-  <div id="workspace">
-    <div id="editor-card">
-      <div id="subbar">
-        <span id="active-file-label">main.py</span>
-        <div class="subbar-right">
-          <button id="btn-copy-code" class="btn" type="button" title="Copy current Python sketch to clipboard"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Code</button>
-          <span id="cursor-info">Ln 1, Col 1</span>
-        </div>
-      </div>
-      <div id="symbar">
-        <button class="sym-btn" type="button" data-ins="    ">+Indent</button>
-        <button class="sym-btn" type="button" id="btn-outdent">-Indent</button>
-        <button class="sym-btn" type="button" data-ins=":">:</button>
-        <button class="sym-btn" type="button" data-ins=" = ">=</button>
-        <button class="sym-btn" type="button" data-ins="[]">[]</button>
-        <button class="sym-btn" type="button" data-ins="()">()</button>
-        <button class="sym-btn" type="button" data-ins="{}">{}</button>
-        <button class="sym-btn" type="button" data-ins='""'>""</button>
-      </div>
-      <div id="editor-pane">
-        <div id="gutter">1</div>
-        <div id="code-stack">
-          <pre id="py-highlight" aria-hidden="true"></pre>
-          <textarea id="py-code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-        </div>
-      </div>
-      <div id="lint-bar">Lint: OK (0 issues)</div>
-    </div>
+<div class="agent-slots">
+<span class="slot-item" title="Primary output GPIO (LED / buzzer / PWM / relay / IR LED)">OUT<input id="slot-pin" type="text" value="21"></span>
+<span class="slot-item" title="Primary input GPIO (button / IR / PIR / ADC / ultrasonic echo)">IN<input id="slot-inpin" type="text" value="4"></span>
+<span class="slot-item" title="Secondary pin (ultrasonic TRIG or second GPIO)">AUX<input id="slot-auxpin" type="text" value="5"></span>
+<span class="slot-item" title="I2C / OLED SDA GPIO">SDA<input id="slot-sda" type="text" value="7"></span>
+<span class="slot-item" title="I2C / OLED SCL GPIO">SCL<input id="slot-scl" type="text" value="6"></span>
+<span class="slot-item" title="FPGA register (0..7)">REG<input id="slot-reg" type="text" value="0"></span>
+<span class="slot-item" title="Byte value, PWM duty, or bitmask">VAL<input id="slot-val" type="text" value="0xA5"></span>
+<span class="slot-item" title="Loop count / repeats">CNT<input id="slot-cnt" type="text" value="4"></span>
+</div>
+</div>
+<div id="tabbar"></div>
+<div id="editor-card">
+<div id="subbar">
+<span id="active-file-label">main.py</span>
+<div class="subbar-right">
+<button id="btn-copy-code" class="btn" type="button" title="Copy current Python sketch to clipboard"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Code</button>
+<span id="cursor-info">Ln 1, Col 1</span>
+</div>
+</div>
+<div id="symbar">
+<button class="sym-btn" type="button" data-ins="    ">+Indent</button>
+<button class="sym-btn" type="button" id="btn-outdent">-Indent</button>
+<button class="sym-btn" type="button" data-ins=":">:</button>
+<button class="sym-btn" type="button" data-ins=" = ">=</button>
+<button class="sym-btn" type="button" data-ins="[]">[]</button>
+<button class="sym-btn" type="button" data-ins="()">()</button>
+<button class="sym-btn" type="button" data-ins="{}">{}</button>
+<button class="sym-btn" type="button" data-ins='""'>""</button>
+</div>
+<div id="editor-pane">
+<div id="gutter">1</div>
+<div id="code-stack">
+<pre id="py-highlight" aria-hidden="true"></pre>
+<textarea id="py-code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+</div>
+</div>
+<div id="lint-bar">Lint: OK (0 issues)</div>
+</div>
+<div id="bottom-split">
+<div id="console-card">
+<div class="pane-hdr">
+<span><svg class="ic" aria-hidden="true"><use href="#i-terminal"/></svg>SKETCH CONSOLE / OUTPUT</span>
+<div class="pane-hdr-actions">
+<button id="btn-copy-out" class="btn" type="button" title="Copy console output to clipboard"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Output</button>
+<span id="run-state" style="color:#3fb950;">READY</span>
+</div>
+</div>
+<div id="py-out"></div>
+<div id="input-row">
+<span id="prompt-txt" style="font-weight:700; color:var(--accent);">&gt;</span>
+<input id="py-stdin" type="text" autocomplete="off">
+<button id="btn-send" class="btn btn-run" type="button"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>Send</button>
+</div>
+</div>
 
-    <div id="split-resizer" title="Drag up/down to resize sketch editor &amp; console"></div>
+<div id="vars-card">
+<div class="pane-hdr">
+<span><svg class="ic" aria-hidden="true"><use href="#i-variable"/></svg>VARIABLES</span>
+<span style="color:#8b949e;">STATE</span>
+</div>
+<div id="vars-body">(run a sketch to inspect variables)</div>
+</div>
+</div>
 
-    <div id="lower-pane">
-      <div id="fpga-strip">
-        <div class="reg-grid" id="fpga-regs" title="8-bit SPI register slots (0x00..0x07) exposed by the FPGA bitstream. Click any slot to target it for Poke.">
-          <strong style="color:#58a6ff;" title="SPI-mapped 8-bit registers between ESP32-S3 and FPGA"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>FPGA REGS</strong>
-          <span class="reg-chip" title="Register slot 0x00 (8-bit value) — click to select">0x00:--</span>
-          <span class="reg-chip" title="Register slot 0x01 (8-bit value) — click to select">0x01:--</span>
-          <span class="reg-chip" title="Register slot 0x02 (8-bit value) — click to select">0x02:--</span>
-          <span class="reg-chip" title="Register slot 0x03 (8-bit value) — click to select">0x03:--</span>
-          <span class="reg-chip" title="Register slot 0x04 (8-bit value) — click to select">0x04:--</span>
-          <span class="reg-chip" title="Register slot 0x05 (8-bit value) — click to select">0x05:--</span>
-          <span class="reg-chip" title="Register slot 0x06 (8-bit value) — click to select">0x06:--</span>
-          <span class="reg-chip" title="Register slot 0x07 (8-bit value) — click to select">0x07:--</span>
-        </div>
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <span class="poke-mini">
-            <input id="poke-reg" type="text" value="0" title="Target FPGA register index (0..7, or hex like 0x02)">
-            <input id="poke-val" type="text" value="0xA5" title="8-bit byte to write (hex like 0xA5 or decimal 0..255)">
-            <button id="btn-fpga-poke" class="btn" type="button" title="Write (Poke) the byte value into the selected FPGA register over SPI"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>Poke</button>
-          </span>
-          <button id="btn-fpga-poll" class="btn" type="button" title="Toggle automatic 600ms polling of FPGA registers and Wi-Fi status"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Auto Poll</button>
-          <button id="btn-fpga-read" class="btn" type="button" title="Fetch a one-time snapshot of FPGA registers 0x00..0x07 and network status"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg>Read FPGA</button>
-        </div>
-        <div class="fpga-help-line">
-          Slots <code>0x00..0x07</code> show live 8-bit FPGA registers over SPI (hover a slot for binary bits; click to select). <strong>Poke</strong> writes a byte (e.g. <code>0xA5</code> or <code>165</code>) to a slot, <strong>Read FPGA</strong> refreshes once, and <strong>Auto Poll</strong> streams updates every 600ms.
-        </div>
-      </div>
+<details id="build-help">
+<summary>Help &amp; Reference</summary>
+<div class="help-wrap" id="help-wrap">
+<div class="help-inner">
+<div class="help-nav">
+<a data-jump="help-start">Quick start</a>
+<a data-jump="help-tabs">Studio tabs</a>
+<a data-jump="help-agent">Maker Agent</a>
+<a data-jump="help-python">Python reference</a>
+<a data-jump="help-api">Board API</a>
+<a data-jump="help-fpga">FPGA guide</a>
+<a data-jump="help-keys">Shortcuts</a>
+<a data-jump="help-trouble">Troubleshooting</a>
+</div>
 
-      <div id="bottom-split">
-        <div id="console-card">
-          <div class="pane-hdr">
-            <span><svg class="ic" aria-hidden="true"><use href="#i-terminal"/></svg>SKETCH CONSOLE / OUTPUT</span>
-            <div class="pane-hdr-actions">
-              <button id="btn-copy-out" class="btn" type="button" title="Copy console output to clipboard"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy Output</button>
-              <span id="run-state" style="color:#3fb950;">READY</span>
-            </div>
-          </div>
-          <div id="py-out"></div>
-          <div id="input-row">
-            <span id="prompt-txt" style="font-weight:700; color:var(--accent);">&gt;</span>
-            <input id="py-stdin" type="text" autocomplete="off">
-            <button id="btn-send" class="btn btn-run" type="button"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg>Send</button>
-          </div>
-        </div>
+<div class="help-sec" id="help-start">
+<h4>Quick start</h4>
+<ul>
+<li>Join the Wi-Fi network <code>PYTHON-BOX</code> and open <code>http://192.168.4.1</code>. The <b>LINK</b> indicator at the top right should say <b>UP</b>.</li>
+<li>Pick an example from <b>Sketch Library</b> (top bar), or type your own Python in the <b>BUILD</b> tab.</li>
+<li>Press <b>Run Sketch</b>. The Studio shows output in the console below the editor; press <b>Stop</b> to interrupt.</li>
+<li>Press <b>Save</b> to keep the sketch on the board (LittleFS) and <b>Load FS</b> to bring it back later.</li>
+</ul>
+</div>
 
-        <div id="vars-card">
-          <div class="pane-hdr">
-            <span><svg class="ic" aria-hidden="true"><use href="#i-variable"/></svg>VARIABLES</span>
-            <span style="color:#8b949e;">STATE</span>
-          </div>
-          <div id="vars-body">(run a sketch to inspect variables)</div>
-        </div>
-      </div>
-    </div>
-  </div>
+<div class="help-sec" id="help-tabs">
+<h4>Studio tabs</h4>
+<div class="help-grid">
+<div class="help-card" data-tab-go="build"><b><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg>BUILD</b><span>Edit sketches, use the Maker Agent, and view console output and variables together.</span></div>
+<div class="help-card" data-tab-go="fpga"><b><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>FPGA</b><span>Live view of the 8 FPGA registers. Flip bits, write bytes and watch the FPGA respond.</span></div>
 
-  <div id="modal-bg">
-    <div id="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <strong id="modal-title">LittleFS Saved Sketches</strong>
-        <button id="btn-modal-close" class="btn" type="button">Close</button>
-      </div>
-      <div id="modal-content" style="font-size:12px; line-height:1.5;"></div>
-    </div>
-  </div>
+</div>
+<p style="margin-top:10px;">The Build tab combines the editor, console and variables. The FPGA tab provides live register inspection and control.</p>
+</div>
 
-  <script>
+<div class="help-sec" id="help-agent">
+<h4>Maker Agent (top of the Build tab)</h4>
+<p>Describe what you want and press <b>Build Sketch</b> (or <b>Build &amp; Run</b>). Chain steps with <code>then</code>:</p>
+<p><code>connect ssid MyWifi pass secret then http get then show temp and fpga reg 0 on oled sda 7 scl 6</code></p>
+<ul>
+<li>The seven preset menus fill in a ready-made prompt for you.</li>
+<li>The <b>OUT / IN / AUX / SDA / SCL / REG / VAL / CNT</b> boxes set the pins, register, value and repeat count used by generated code. Phrases such as <code>pin 21</code> or <code>sda 7</code> in your prompt update them automatically.</li>
+<li>Use the arrow at the end of the agent row to hide the menus when you want more room for code.</li>
+</ul>
+</div>
+
+<div class="help-sec" id="help-python">
+<h4>Python subset supported</h4>
+<p>Sketches run on a small Python interpreter on the ESP32-S3, so not everything from desktop Python is available.</p>
+<ul>
+<li><b>Statements:</b> assignment, <code>+=</code> and <code>-=</code>, <code>if / elif / else</code>, <code>for</code> (over <code>range()</code>, lists, dicts and strings), <code>while</code>, <code>break</code>, <code>continue</code>, <code>pass</code>, <code>def</code> and <code>return</code>. One-liners like <code>if x: y</code> and <code>;</code> separators work.</li>
+<li><b>Values:</b> int, float, str, bool, <code>None</code>, lists, tuples, dicts, f-strings such as <code>f"T={t}"</code>, hex (<code>0xA5</code>) and binary (<code>0b1010</code>) literals.</li>
+<li><b>Operators:</b> <code>+ - * / // %</code>, <code>&amp; | ^</code>, comparisons, <code>and or not</code>, <code>in</code>, and <code>a if cond else b</code>.</li>
+<li><b>Built-ins:</b> <code>print input len int float str bool abs round hex bin range</code>.</li>
+<li><b>String methods:</b> <code>upper lower strip replace startswith endswith find split join</code>. <b>List:</b> <code>append pop clear</code>. <b>Dict:</b> <code>keys values get</code>.</li>
+<li><b>Not supported:</b> <code>import</code>, classes, <code>try/except</code>, lambdas, comprehensions, slicing, and HTTPS.</li>
+</ul>
+<p><b>Limits:</b> 160 lines per sketch, 36 variables, 8 functions with up to 5 parameters, 12 lists of up to 24 items, and 6 dicts of up to 16 entries per run. Hitting one prints a clear <code>MemoryError</code> or <code>SyntaxError</code> in OUTPUT.</p>
+</div>
+
+<div class="help-sec" id="help-api">
+<h4>Board API reference</h4>
+<div class="tbl-scroll"><table class="api-table">
+<thead><tr><th>Call</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>gpio.read(pin, pullup=0)</code> / <code>gpio.write(pin, val)</code></td><td>Read a digital pin (optionally with the internal pull-up) or drive it <code>0</code> / <code>1</code>.</td></tr>
+<tr><td><code>pwm.write(pin, duty, freq=1000)</code></td><td>Hardware PWM. Duty is 0 to 255, frequency in Hz.</td></tr>
+<tr><td><code>adc.read(pin)</code></td><td>Raw analog reading (0 to 4095) from an ADC-capable pin.</td></tr>
+<tr><td><code>i2c.scan(sda, scl)</code></td><td>Returns a list of I2C addresses (decimal) found on the bus.</td></tr>
+<tr><td><code>oled.init(addr, sda, scl)</code></td><td>Start the 128x64 OLED. Default address <code>0x3C</code>, SDA 7, SCL 6.</td></tr>
+<tr><td><code>oled.clear()</code> / <code>oled.text(t, x, y)</code> / <code>oled.pixel(x, y, on)</code> / <code>oled.rect(x, y, w, h, on)</code></td><td>Draw into the OLED buffer.</td></tr>
+<tr><td><code>oled.show()</code></td><td>Send the buffer to the display.</td></tr>
+<tr><td><code>fpga.poke(r, v)</code> / <code>fpga.peek(r)</code></td><td>Write or read one 8-bit FPGA register (0 to 7).</td></tr>
+<tr><td><code>fpga.set_bits(r, mask)</code> / <code>fpga.clear_bits(r, mask)</code></td><td>Turn selected bits ON or OFF without touching the others. Returns the new value.</td></tr>
+<tr><td><code>fpga.write_regs(list, start=0)</code> / <code>fpga.sweep()</code></td><td>Write a list of bytes into consecutive registers, or fill all 8 with a test pattern.</td></tr>
+<tr><td><code>wifi.connect(ssid, pass, timeout_ms)</code></td><td>Join a router as a station. Returns <code>True</code> or <code>False</code>.</td></tr>
+<tr><td><code>wifi.ip()</code> / <code>wifi.sta_ip()</code> / <code>wifi.clients()</code> / <code>wifi.scan()</code></td><td>Access-point IP, station IP, number of connected clients, nearby SSIDs.</td></tr>
+<tr><td><code>http.get(url)</code> / <code>http.post(url, body)</code></td><td>Plain <code>http://</code> requests (no HTTPS, no redirects). Returns the response body.</td></tr>
+<tr><td><code>json.get(text, key)</code></td><td>Pull a top-level field out of a JSON string.</td></tr>
+<tr><td><code>sensor.temp_c()</code></td><td>Internal chip temperature in degrees C.</td></tr>
+<tr><td><code>time.sleep(s)</code> / <code>time.sleep_ms(ms)</code> / <code>time.ticks_ms()</code></td><td>Delays (interruptible with Stop) and a millisecond clock.</td></tr>
+</tbody>
+</table></div>
+</div>
+
+<div class="help-sec" id="help-fpga">
+<h4>FPGA registers: a beginner guide</h4>
+<p>Think of a register as a small mailbox holding <b>8 on/off switches</b> (called bits). The FPGA has 8 of them, <code>REG 0</code> to <code>REG 7</code>. The ESP32 flips switches over SPI, and the logic you built into the FPGA reads them to decide what to do, for example light LEDs, set a PWM duty or start a counter. The FPGA can also change them itself, which is how it reports things back to you. What each bit actually controls depends on the bitstream you flashed.</p>
+<p><b>How to read a card on the FPGA tab</b></p>
+<ul>
+<li>The big number (<code>0xA5</code>) is the whole register in <b>hex</b>, with the decimal value below it.</li>
+<li>The 8 squares are the bits, <b>bit 7 on the left</b> down to <b>bit 0 on the right</b>. Green <code>1</code> means ON, grey <code>0</code> means OFF.</li>
+<li>A card flashes amber when its value changes, whether you wrote it or the FPGA did.</li>
+</ul>
+<p><b>Try it in 30 seconds</b></p>
+<ul>
+<li>Open the <b>FPGA</b> tab (it reads the registers for you), then <b>click any bit</b> to flip it. The byte is written immediately.</li>
+<li>Click a <b>card</b> to select it, type a value and press <b>Write</b>, or use the <b>Quick</b> buttons.</li>
+<li>Turn on <b>Auto Poll</b> to watch registers the FPGA updates by itself.</li>
+<li>From Python: <code>fpga.poke(0, 0xA5)</code>, <code>fpga.peek(0)</code>, <code>fpga.set_bits(0, 0x80)</code>.</li>
+</ul>
+<p><b>Binary and hex cheat sheet</b></p>
+<div class="bits-legend"><span>128</span><span>64</span><span>32</span><span>16</span><span>8</span><span>4</span><span>2</span><span>1</span></div>
+<div class="bits-legend"><span>1</span><span>0</span><span>1</span><span>0</span><span>0</span><span>1</span><span>0</span><span>1</span></div>
+<p>Each bit is worth a power of two. Add up the ones that are ON: 128 + 32 + 4 + 1 = <b>165</b> = <code>0xA5</code>. One hex digit is exactly 4 bits: <code>A</code> = 1010 and <code>5</code> = 0101.</p>
+<p><b>If something looks off</b></p>
+<ul>
+<li>Every register reads <code>0x00</code> or <code>0xFF</code> and nothing sticks: the FPGA bitstream may not be loaded (the board looks for <code>/bitstream.bin</code> on LittleFS at boot).</li>
+<li>You write a value but the card jumps back: that register is probably driven by the FPGA design, so it is read-only from your side.</li>
+</ul>
+<p><a class="help-nav-link" data-tab-go="fpga" style="color:var(--accent);cursor:pointer;font-weight:700;">Open the FPGA tab &rarr;</a></p>
+</div>
+
+<div class="help-sec" id="help-keys">
+<h4>Keyboard shortcuts</h4>
+<ul>
+<li><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> run the sketch &nbsp; <span class="kbd">Ctrl</span> + <span class="kbd">S</span> save to the board</li>
+<li><span class="kbd">Tab</span> indent (4 spaces) &nbsp; <span class="kbd">Shift</span> + <span class="kbd">Tab</span> outdent</li>
+<li>On the tab bar, <span class="kbd">&larr;</span> and <span class="kbd">&rarr;</span> move between BUILD and FPGA.</li>
+</ul>
+</div>
+
+<div class="help-sec" id="help-trouble">
+<h4>Troubleshooting</h4>
+<ul>
+<li><b>LINK: DOWN</b>: check that your device is on the <code>PYTHON-BOX</code> network (mobile data can hijack the page; turn it off) and reload.</li>
+<li><b>Errors:</b> the Build tab shows <code>Line N: message</code> and a button that jumps to that line in the editor. Lint hints (amber lines) appear on the Build tab as you type.</li>
+<li><b>wifi.connect returns False:</b> check the SSID and password, use a 2.4 GHz network, and raise the timeout (for example <code>wifi.connect(s, p, 15000)</code>).</li>
+<li><b>http.get returns empty text:</b> the board must be connected to a router, and only <code>http://</code> URLs work.</li>
+<li><b>Sketch will not stop:</b> press Stop; long sleeps and input prompts are interrupted immediately.</li>
+</ul>
+</div>
+</div>
+</div>
+</details>
+</section>
+
+<section id="pane-fpga" class="pane" role="tabpanel" aria-labelledby="mtab-fpga">
+<div id="fpga-strip">
+<div class="fpga-head">
+<span class="fpga-title"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>FPGA REGISTERS <span class="fpga-sub">8 mailboxes of 8 on/off switches, shared between the ESP32 and the FPGA</span></span>
+<div class="fpga-actions">
+<span id="fpga-live" class="live"><i></i><span id="fpga-live-txt">MANUAL</span></span>
+<button id="btn-fpga-read" class="btn" type="button" title="Read all 8 registers from the FPGA once"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg>Read FPGA</button>
+<button id="btn-fpga-poll" class="btn" type="button" title="Keep refreshing the registers every 600 ms so you can watch the FPGA change them"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>Auto Poll</button>
+<button id="btn-fpga-help" class="btn" type="button" title="New to FPGAs? Read a 1-minute explanation"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>What is this?</button>
+</div>
+</div>
+<div id="fpga-body">
+<div class="reg-cards" id="fpga-regs"></div>
+<div id="reg-editor">
+<span class="ed-label">Write value to</span>
+<select id="poke-reg" title="Which register to write (0 to 7)"><option value="0">REG 0</option><option value="1">REG 1</option><option value="2">REG 2</option><option value="3">REG 3</option><option value="4">REG 4</option><option value="5">REG 5</option><option value="6">REG 6</option><option value="7">REG 7</option></select>
+<input id="poke-val" type="text" value="0xA5" spellcheck="false" placeholder="0xA5, 165 or 0b10100101" title="Byte to write: hex (0xA5), decimal (165) or binary (0b10100101), range 0 to 255">
+<span id="poke-preview">= 165 = 10100101</span>
+<button id="btn-fpga-poke" class="btn btn-agent" type="button" title="Send this byte to the selected register over SPI"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>Write</button>
+<span class="ed-sep"></span>
+<span class="ed-label">Quick:</span>
+<span id="reg-quick">
+<button class="chip-btn" type="button" data-q="0x00" title="Turn every bit OFF">0x00</button>
+<button class="chip-btn" type="button" data-q="0xFF" title="Turn every bit ON">0xFF</button>
+<button class="chip-btn" type="button" data-q="0xAA" title="Alternating bits 10101010">0xAA</button>
+<button class="chip-btn" type="button" data-q="0x55" title="Alternating bits 01010101">0x55</button>
+<button class="chip-btn" type="button" data-q="inv" title="Flip every bit of the selected register">Invert</button>
+<button class="chip-btn" type="button" data-q="shl" title="Shift bits one place left">&lt;&lt; Shift</button>
+<button class="chip-btn" type="button" data-q="shr" title="Shift bits one place right">Shift &gt;&gt;</button>
+</span>
+</div>
+<div id="fpga-tip"></div>
+</div>
+</div>
+</section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="modal-bg">
+<div id="modal-box">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+<strong id="modal-title">LittleFS Saved Sketches</strong>
+<button id="btn-modal-close" class="btn" type="button">Close</button>
+</div>
+<div id="modal-content" style="font-size:12px; line-height:1.5;"></div>
+</div>
+</div>
+
+<script>
     (function() {
-      const workspaceEl = document.getElementById('workspace');
-      const editorCardEl = document.getElementById('editor-card');
-      const resizerEl = document.getElementById('split-resizer');
       const codeEl = document.getElementById('py-code');
       const hlEl = document.getElementById('py-highlight');
       const gutterEl = document.getElementById('gutter');
@@ -717,34 +484,31 @@ const char index_html[] PROGMEM = R"rawliteral(
       let activeTab = 'main.py';
       let lastSelectedIntent = '';
 
-      let draggingSplit = false;
-      const startDrag = (e) => {
-        draggingSplit = true;
-        resizerEl.classList.add('dragging');
-        e.preventDefault();
+      
+      const TAB_NAMES = ['build', 'fpga'];
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      const toast = (msg, bad) => {
+        toastEl.textContent = msg;
+        toastEl.className = 'show' + (bad ? ' bad' : '');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.className = ''; }, 2000);
       };
-      const moveDrag = (clientY) => {
-        if (!draggingSplit) return;
-        const rect = workspaceEl.getBoundingClientRect();
-        const minTop = 110;
-        const maxTop = Math.max(minTop + 40, rect.height - 130);
-        const nextH = Math.min(maxTop, Math.max(minTop, clientY - rect.top));
-        editorCardEl.style.height = nextH + 'px';
-        editorCardEl.style.flex = 'none';
+      const switchTab = (name, anchorId) => {
+        if (TAB_NAMES.indexOf(name) < 0) return;
+        TAB_NAMES.forEach((n) => {
+          const on = (n === name);
+          document.getElementById('pane-' + n).classList.toggle('active', on);
+          const t = document.getElementById('mtab-' + n);
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+          t.tabIndex = on ? 0 : -1;
+        });
+        if (name === 'build') { renderEditor(); syncScroll(); outEl.scrollTop = outEl.scrollHeight; }
+        
+        if (name === 'fpga' && ws && ws.readyState === WebSocket.OPEN) { ws.send('FPGA::'); }
+
       };
-      const stopDrag = () => {
-        if (!draggingSplit) return;
-        draggingSplit = false;
-        resizerEl.classList.remove('dragging');
-      };
-      resizerEl.addEventListener('mousedown', startDrag);
-      window.addEventListener('mousemove', (e) => moveDrag(e.clientY));
-      window.addEventListener('mouseup', stopDrag);
-      resizerEl.addEventListener('touchstart', startDrag, { passive: false });
-      window.addEventListener('touchmove', (e) => {
-        if (draggingSplit && e.touches.length > 0) moveDrag(e.touches[0].clientY);
-      }, { passive: false });
-      window.addEventListener('touchend', stopDrag);
 
       const copyTextToClipboard = (text, btn, defaultLabel) => {
         const origHtml = btn ? btn.innerHTML : '';
@@ -1953,6 +1717,26 @@ const char index_html[] PROGMEM = R"rawliteral(
         span.style.fontWeight = '700';
         span.textContent = str;
         outEl.appendChild(span);
+        if (errorLine > 0) {
+          const ln = errorLine;
+          const go = document.createElement('button');
+          go.type = 'button';
+          go.className = 'btn err-goto';
+          go.textContent = 'Show line ' + ln + ' in editor';
+          go.addEventListener('click', () => {
+            switchTab('build');
+            const lines = codeEl.value.split('\n');
+            let pos = 0;
+            for (let i = 0; i < ln - 1 && i < lines.length; i++) pos += lines[i].length + 1;
+            codeEl.focus();
+            codeEl.setSelectionRange(pos, pos);
+            codeEl.scrollTop = Math.max(0, (ln - 4) * 20.8);
+            syncScroll();
+          });
+          outEl.appendChild(document.createTextNode('\n'));
+          outEl.appendChild(go);
+          outEl.appendChild(document.createTextNode('\n'));
+        }
         outEl.scrollTop = outEl.scrollHeight;
       };
 
@@ -1961,21 +1745,120 @@ const char index_html[] PROGMEM = R"rawliteral(
         varsEl.textContent = trimmed ? trimmed : '(no top-level variables)';
       };
 
-      const renderFpgaRegs = (csv) => {
-        const parts = String(csv || '').split(',');
-        let html = '<strong style="color:#58a6ff;"><svg class="ic" aria-hidden="true"><use href="#i-cpu"/></svg>FPGA REGS</strong>';
+      
+      const regVals = [null, null, null, null, null, null, null, null];
+      let selReg = 0;
+      const fpgaTipEl = document.getElementById('fpga-tip');
+      const pokePrevEl = document.getElementById('poke-preview');
+      const liveEl = document.getElementById('fpga-live');
+      const liveTxtEl = document.getElementById('fpga-live-txt');
+
+      const parseNum = (t) => {
+        t = String(t || '').trim().toLowerCase();
+        if (/^0b[01]+$/.test(t)) return parseInt(t.slice(2), 2);
+        if (/^0x[0-9a-f]+$/.test(t)) return parseInt(t, 16);
+        if (/^[0-9]+$/.test(t)) return parseInt(t, 10);
+        return NaN;
+      };
+      const hex2 = (v) => '0x' + v.toString(16).toUpperCase().padStart(2, '0');
+      const bin8 = (v) => v.toString(2).padStart(8, '0');
+
+      const setTip = (html, warn) => {
+        fpgaTipEl.className = warn ? 'warn' : '';
+        fpgaTipEl.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>' + html + '</span>';
+      };
+      const regTip = (i) => {
+        const v = regVals[i];
+        if (v === null) return '<b>REG ' + i + '</b>: no reading yet. Press <b>Read FPGA</b> or <b>Auto Poll</b> to fetch it.';
+        const on = [];
+        for (let b = 7; b >= 0; b--) if ((v >> b) & 1) on.push(b);
+        return '<b>REG ' + i + '</b> holds <code>' + hex2(v) + '</code> = ' + v + ' in decimal = <code>' + bin8(v) + '</code> in binary. Bits that are ON: ' + (on.length ? on.join(', ') : 'none') + '. Click a bit to flip it, or click the card to select it for editing.';
+      };
+      const bitTip = (i, b) => {
+        const v = regVals[i];
+        if (v === null) return '<b>REG ' + i + ' bit ' + b + '</b>: no reading yet. Press <b>Read FPGA</b> first.';
+        const on = (v >> b) & 1;
+        return '<b>REG ' + i + ', bit ' + b + '</b> is <b>' + (on ? 'ON (1)' : 'OFF (0)') + '</b> and is worth ' + (1 << b) + '. Click to turn it ' + (on ? 'OFF' : 'ON') + ': this writes <code>' + hex2((v ^ (1 << b)) & 255) + '</code> to the FPGA.';
+      };
+
+      const updatePokePreview = () => {
+        const v = parseNum(pokeValEl.value);
+        if (!Number.isNaN(v) && v >= 0 && v <= 255) {
+          pokePrevEl.className = '';
+          pokePrevEl.textContent = '= ' + v + ' = ' + bin8(v);
+        } else {
+          pokePrevEl.className = 'bad';
+          pokePrevEl.textContent = 'use 0..255 (0xA5, 165, 0b1010)';
+        }
+      };
+
+      const updateRegCard = (i, changed) => {
+        const card = fpgaRegsEl.children[i];
+        if (!card) return;
+        const v = regVals[i];
+        card.querySelector('[data-f="hex"]').textContent = (v === null) ? '--' : hex2(v);
+        card.querySelector('[data-f="dec"]').textContent = (v === null) ? '-- dec' : (v + ' dec');
+        card.querySelectorAll('.bit').forEach((btn) => {
+          const b = parseInt(btn.getAttribute('data-bit'), 10);
+          const on = (v !== null) && (((v >> b) & 1) === 1);
+          btn.classList.toggle('on', on);
+          btn.querySelector('.bd').textContent = (v === null) ? '-' : (on ? '1' : '0');
+          btn.title = (v === null) ? ('REG ' + i + ' bit ' + b) : ('REG ' + i + ' bit ' + b + ' = ' + (on ? '1' : '0') + ' (click to flip)');
+        });
+        if (changed) { card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
+      };
+
+      const selectReg = (i, fill) => {
+        selReg = i;
+        Array.prototype.forEach.call(fpgaRegsEl.children, (c, k) => c.classList.toggle('selected', k === i));
+        pokeRegEl.value = String(i);
+        if (fill && regVals[i] !== null) pokeValEl.value = hex2(regVals[i]);
+        updatePokePreview();
+      };
+
+      const buildRegCards = () => {
+        let html = '';
         for (let i = 0; i < 8; i++) {
-          const rawVal = parts[i] ? parts[i].trim() : '--';
-          const num = parseInt(rawVal, 16);
-          const bin8 = Number.isNaN(num) ? '--------' : num.toString(2).padStart(8, '0');
-          html += '<span class="reg-chip" data-reg="' + i + '" title="FPGA Register 0x0' + i + ' | Hex: ' + escHtml(rawVal) + ' | Bin: ' + bin8 + ' — Click to load into Poke reg">0x0' + i + ':' + escHtml(rawVal) + '</span>';
+          html += '<div class="reg-card" data-reg="' + i + '" tabindex="0">' +
+            '<div class="reg-top"><span class="reg-name">REG ' + i + '</span><span class="reg-hex" data-f="hex">--</span></div>' +
+            '<div class="reg-bits">';
+          for (let b = 7; b >= 0; b--) {
+            html += '<button type="button" class="bit" data-bit="' + b + '" aria-label="REG ' + i + ' bit ' + b + '"><span class="bd">-</span><span class="bi">' + b + '</span></button>';
+          }
+          html += '</div><div class="reg-foot"><span data-f="dec">-- dec</span><span class="reg-sel">SELECTED</span></div></div>';
         }
         fpgaRegsEl.innerHTML = html;
-        fpgaRegsEl.querySelectorAll('.reg-chip[data-reg]').forEach((chip) => {
-          chip.addEventListener('click', () => {
-            pokeRegEl.value = chip.getAttribute('data-reg');
-          });
-        });
+        selectReg(0, false);
+        setTip('<b>Tip:</b> hover a register or a bit to see what it means. Click a bit to flip it on the FPGA, or click a card to select it for editing below.');
+      };
+
+      const writeReg = (reg, val) => {
+        if (Number.isNaN(reg) || reg < 0 || reg > 7) { setTip('Pick a register between 0 and 7.', true); return false; }
+        if (Number.isNaN(val) || val < 0 || val > 255) { setTip('A register holds one byte, so the value must be between 0 and 255 (0x00 to 0xFF).', true); return false; }
+        if (!ws || ws.readyState !== WebSocket.OPEN) { setTip('Not connected to the board. Check the LINK indicator at the top right.', true); return false; }
+        ws.send('POKE::' + reg + '::' + val);
+        regVals[reg] = val;
+        updateRegCard(reg, true);
+        setTip('Wrote <code>' + hex2(val) + '</code> (<code>' + bin8(val) + '</code>) to <b>REG ' + reg + '</b>. The board now reads it back; if the card changes again, the FPGA design is overriding that register.');
+        return true;
+      };
+
+      const renderFpgaRegs = (csv) => {
+        const parts = String(csv || '').split(',');
+        for (let i = 0; i < 8; i++) {
+          const n = parseInt((parts[i] || '').trim(), 16);
+          if (Number.isNaN(n)) continue;
+          const nv = n & 255;
+          const changed = (regVals[i] !== null) && (regVals[i] !== nv);
+          regVals[i] = nv;
+          updateRegCard(i, changed);
+        }
+      };
+
+      const setLive = (on) => {
+        liveEl.classList.toggle('on', on);
+        document.getElementById('mtab-fpga').classList.toggle('live', on);
+        liveTxtEl.textContent = on ? 'LIVE · 600 ms' : 'MANUAL';
       };
 
       const renderNetStatus = (payload) => {
@@ -1987,6 +1870,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       };
 
       const setReadyState = () => {
+        document.getElementById('mtab-build').classList.remove('running');
         inRow.style.display = 'none';
         stateEl.textContent = 'READY (' + outLineCount + ' lines)';
         stateEl.style.color = '#3fb950';
@@ -1997,6 +1881,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       };
 
       const setRunningState = () => {
+        document.getElementById('mtab-build').classList.add('running');
         outLineCount = 0;
         errorLine = 0;
         runStartMs = Date.now();
@@ -2012,6 +1897,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 
       const runPy = () => {
         clearOut();
+        switchTab('build');
         inRow.style.display = 'none';
         if (!ws || ws.readyState !== WebSocket.OPEN) {
           setReadyState();
@@ -2032,7 +1918,9 @@ const char index_html[] PROGMEM = R"rawliteral(
         tabs[activeTab] = codeEl.value;
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send('SAVE::' + activeTab + '::' + codeEl.value);
-          appendOut('[Saved sketch ' + activeTab + ' to LittleFS]\n');
+          toast('Saved ' + activeTab + ' to the board');
+        } else {
+          toast('Not connected: could not save', true);
         }
       };
 
@@ -2059,36 +1947,6 @@ const char index_html[] PROGMEM = R"rawliteral(
         if (ws && ws.readyState === WebSocket.OPEN) ws.send('STDIN::' + v);
       };
 
-      const openHelpModal = () => {
-        modalTitle.textContent = 'Shrike-Fi Sketch Studio — Maker Agent, Guide & API';
-        modalContent.innerHTML = [
-          '<div class="help-sec">',
-          '  <h4>1. Real Wi-Fi STA &amp; Plain HTTP (<code>http://</code>)</h4>',
-          '  <ul>',
-          '    <li>Call <code>wifi.connect(ssid, pass)</code> to join a router in AP+STA mode and read <code>wifi.sta_ip()</code>.</li>',
-          '    <li><code>http.get(url)</code> and <code>http.post(url, body)</code> support plain <code>http://</code> URLs (no TLS/HTTPS or 301 redirect following), and <code>json.get(body, key)</code> extracts top-level JSON fields.</li>',
-          '  </ul>',
-          '</div>',
-          '<div class="help-sec">',
-          '  <h4>2. Supported Python &amp; Shrike-Fi API Reference</h4>',
-          '  <table class="api-table">',
-          '    <thead><tr><th>Call</th><th>Description</th></tr></thead>',
-          '    <tbody>',
-          '      <tr><td><code>gpio.read(pin, pullup=0)</code> / <code>gpio.write(pin, val)</code></td><td>Read digital GPIO or write <code>0</code>/<code>1</code>.</td></tr>',
-          '      <tr><td><code>pwm.write(pin, duty, freq=1000)</code> / <code>adc.read(pin)</code></td><td>LEDC PWM (0..255 duty, Hz) or read analog ADC pin.</td></tr>',
-          '      <tr><td><code>i2c.scan(sda, scl)</code> / <code>oled.init(addr, sda, scl)</code></td><td>Scan I2C bus or initialize OLED on explicit SDA/SCL pins.</td></tr>',
-          '      <tr><td><code>oled.clear()</code> / <code>oled.text(t, x, y)</code> / <code>oled.show()</code></td><td>Clear buffer, draw text/pixels/rects, flush to OLED.</td></tr>',
-          '      <tr><td><code>fpga.poke(r, v)</code> / <code>fpga.peek(r)</code> / <code>fpga.sweep()</code></td><td>Write/read 8-bit FPGA registers or sweep 0..7 over SPI.</td></tr>',
-          '      <tr><td><code>wifi.connect(s, p)</code> / <code>wifi.sta_ip()</code> / <code>wifi.scan()</code></td><td>Connect STA to Wi-Fi, get STA IP, or scan SSIDs.</td></tr>',
-          '      <tr><td><code>http.get(u)</code> / <code>http.post(u, b)</code> / <code>json.get(j, k)</code></td><td>Plain HTTP GET/POST and top-level JSON key lookup.</td></tr>',
-          '      <tr><td><code>sensor.temp_c()</code> / <code>time.sleep_ms(ms)</code> / <code>time.ticks_ms()</code></td><td>Internal chip temp (°C), interruptible delays, and ms clock.</td></tr>',
-          '    </tbody>',
-          '  </table>',
-          '</div>'
-        ].join('');
-        modalBg.style.display = 'flex';
-      };
-
       document.getElementById('btn-run').addEventListener('click', runPy);
       document.getElementById('btn-stop').addEventListener('click', stopPy);
       document.getElementById('btn-save').addEventListener('click', saveToFs);
@@ -2096,25 +1954,30 @@ const char index_html[] PROGMEM = R"rawliteral(
       document.getElementById('btn-export').addEventListener('click', exportPy);
       document.getElementById('btn-clear').addEventListener('click', clearOut);
       document.getElementById('btn-send').addEventListener('click', sendStdin);
-      document.getElementById('btn-help').addEventListener('click', openHelpModal);
       document.getElementById('btn-modal-close').addEventListener('click', () => { modalBg.style.display = 'none'; });
       modalBg.addEventListener('click', (ev) => { if (ev.target === modalBg) modalBg.style.display = 'none'; });
       document.getElementById('btn-fpga-read').addEventListener('click', () => {
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send('FPGA::');
           ws.send('NET::');
+          setTip('Reading all 8 registers from the FPGA over SPI...');
+        } else {
+          setTip('Not connected to the board. Check the LINK indicator at the top right.', true);
         }
       });
       document.getElementById('btn-fpga-poke').addEventListener('click', () => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send('POKE::' + pokeRegEl.value.trim() + '::' + pokeValEl.value.trim());
-        }
+        const v = parseNum(pokeValEl.value);
+        if (Number.isNaN(v)) { setTip('Could not read that value. Use hex (0xA5), decimal (165) or binary (0b10100101).', true); return; }
+        const r = parseNum(pokeRegEl.value);
+        selectReg(Number.isNaN(r) ? selReg : r, false);
+        writeReg(r, v);
       });
       pollBtnEl.addEventListener('click', () => {
         if (pollTimer) {
           clearInterval(pollTimer);
           pollTimer = null;
           pollBtnEl.classList.remove('active-tog');
+          setLive(false);
         } else {
           pollTimer = setInterval(() => {
             if (ws && ws.readyState === WebSocket.OPEN) {
@@ -2123,8 +1986,73 @@ const char index_html[] PROGMEM = R"rawliteral(
             }
           }, 600);
           pollBtnEl.classList.add('active-tog');
+          setLive(true);
         }
       });
+      document.getElementById('btn-fpga-help').addEventListener('click', () => switchTab('help', 'help-fpga'));
+      document.getElementById('btn-agent-collapse').addEventListener('click', () => {
+        document.getElementById('agent-bar').classList.toggle('collapsed');
+      });
+      pokeRegEl.addEventListener('change', () => {
+        const r = parseNum(pokeRegEl.value);
+        if (!Number.isNaN(r)) { selectReg(r, true); setTip(regTip(r)); }
+      });
+      pokeValEl.addEventListener('input', updatePokePreview);
+      pokeValEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-fpga-poke').click(); }
+      });
+      document.getElementById('reg-quick').addEventListener('click', (e) => {
+        const btn = e.target.closest('.chip-btn');
+        if (!btn) return;
+        const q = btn.getAttribute('data-q');
+        const cur = regVals[selReg];
+        let v;
+        if (q === 'inv' || q === 'shl' || q === 'shr') {
+          if (cur === null) { setTip('Read the registers first (Read FPGA), then use Invert or Shift.', true); return; }
+          v = (q === 'inv') ? ((~cur) & 255) : (q === 'shl' ? ((cur << 1) & 255) : (cur >> 1));
+        } else {
+          v = parseNum(q);
+        }
+        pokeValEl.value = hex2(v);
+        updatePokePreview();
+        writeReg(selReg, v);
+      });
+      fpgaRegsEl.addEventListener('click', (e) => {
+        const card = e.target.closest('.reg-card');
+        if (!card) return;
+        const i = parseInt(card.getAttribute('data-reg'), 10);
+        const bitBtn = e.target.closest('.bit');
+        if (bitBtn) {
+          const b = parseInt(bitBtn.getAttribute('data-bit'), 10);
+          const cur = regVals[i];
+          selectReg(i, false);
+          if (cur === null) { setTip('Press <b>Read FPGA</b> first, then click a bit to flip it.', true); return; }
+          const nv = (cur ^ (1 << b)) & 255;
+          pokeValEl.value = hex2(nv);
+          updatePokePreview();
+          writeReg(i, nv);
+          return;
+        }
+        selectReg(i, true);
+        setTip(regTip(i));
+      });
+      fpgaRegsEl.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const card = e.target.closest('.reg-card');
+        if (!card || e.target.closest('.bit')) return;
+        e.preventDefault();
+        const i = parseInt(card.getAttribute('data-reg'), 10);
+        selectReg(i, true);
+        setTip(regTip(i));
+      });
+      fpgaRegsEl.addEventListener('mouseover', (e) => {
+        const card = e.target.closest('.reg-card');
+        if (!card) return;
+        const i = parseInt(card.getAttribute('data-reg'), 10);
+        const bitBtn = e.target.closest('.bit');
+        setTip(bitBtn ? bitTip(i, parseInt(bitBtn.getAttribute('data-bit'), 10)) : regTip(i));
+      });
+      fpgaRegsEl.addEventListener('mouseleave', () => { setTip(regTip(selReg)); });
 
       document.getElementById('btn-outdent').addEventListener('click', outdentCurrentLine);
       document.querySelectorAll('.sym-btn[data-ins]').forEach((b) => {
@@ -2134,6 +2062,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       sampleSel.addEventListener('change', () => {
         const key = sampleSel.value;
         if (key && SAMPLES[key]) {
+          switchTab('build');
           codeEl.value = SAMPLES[key];
           renderEditor();
         }
@@ -2228,12 +2157,14 @@ const char index_html[] PROGMEM = R"rawliteral(
             const sep = m.indexOf('::', 8);
             if (sep > 8) {
               const fn = m.slice(8, sep), body = m.slice(sep + 2);
+              switchTab('build');
               activeTab = fn; tabs[activeTab] = body; codeEl.value = body; activeLbl.textContent = activeTab;
               renderTabs(); renderEditor();
             }
             return;
           }
           if (m.indexOf('INPUT:') === 0) {
+            switchTab('build');
             promptTxt.textContent = m.slice(6) || '>';
             inRow.style.display = 'flex';
             stdinEl.focus();
@@ -2249,6 +2180,28 @@ const char index_html[] PROGMEM = R"rawliteral(
         };
       };
 
+      document.querySelectorAll('.mtab').forEach((b) => {
+        b.addEventListener('click', () => switchTab(b.getAttribute('data-tab')));
+        b.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+          e.preventDefault();
+          const i = TAB_NAMES.indexOf(b.getAttribute('data-tab'));
+          const n = TAB_NAMES[(i + (e.key === 'ArrowRight' ? 1 : TAB_NAMES.length - 1)) % TAB_NAMES.length];
+          switchTab(n);
+          document.getElementById('mtab-' + n).focus();
+        });
+      });
+      document.querySelectorAll('[data-jump]').forEach((a) => {
+        a.addEventListener('click', () => {
+          document.getElementById('build-help').open = true;
+          const t = document.getElementById(a.getAttribute('data-jump'));
+          if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+      });
+      document.querySelectorAll('[data-tab-go]').forEach((a) => {
+        a.addEventListener('click', () => switchTab(a.getAttribute('data-tab-go')));
+      });
+      buildRegCards();
       codeEl.value = tabs[activeTab];
       renderTabs();
       renderEditor();
@@ -2259,14 +2212,8 @@ const char index_html[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-// ---------------------------------------------------------------------
-//  Single entry point used by pybox.ino:  uiAttach(server);
-//  Registers the "/" route (and is the one place to add more UI assets
-//  later, e.g. embedded font byte arrays, without touching the .ino).
-// ---------------------------------------------------------------------
 inline void uiAttach(AsyncWebServer& s) {
   s.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
-    // Explicit length avoids ambiguity with large PROGMEM strings.
     AsyncWebServerResponse* resp = r->beginResponse_P(
         200, "text/html", (const uint8_t*)index_html, strlen_P(index_html));
     resp->addHeader("Cache-Control", "no-store");
